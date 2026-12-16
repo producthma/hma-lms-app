@@ -1,12 +1,10 @@
 import { getServerSession } from "next-auth";
-import { connection } from "next/server";
 
 import type { Actor } from "@/server/auth/actor";
 import { authOptions } from "@/server/auth/options";
 import { AppError } from "@/server/lib/errors";
 
 export async function getCurrentActor(): Promise<Actor | null> {
-  await connection();
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) {
