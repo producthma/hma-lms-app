@@ -1,0 +1,22 @@
+---
+description: Frontend rules for pages, components, forms and dashboards
+globs: src/app/(app)/**/*.tsx, src/app/(auth)/**/*.tsx, src/components/**/*.tsx, src/hooks/**/*.ts
+alwaysApply: false
+---
+
+# Frontend rules
+
+- Follow `docs/UI_SPEC.md` for routes, widgets and states. Reuse the component inventory (section 6) before creating new components.
+- Server components for data-heavy pages (fetch via service-layer-backed API or direct server call with the session); client components only for interaction (forms, grids, charts, dialogs).
+- Data fetching on the client: TanStack Query with stable query keys per resource, invalidate after mutations.
+- Forms: React Hook Form + the shared Zod schema from `src/schemas`. Disable submit while pending; show field errors inline; map API `VALIDATION_ERROR` details back to fields.
+- Show server `BUSINESS_RULE` messages in a toast or dialog; handle known `details.code` values explicitly (e.g. prompt for a reason when `CYCLE_CLOSED_REASON_REQUIRED`).
+- Status visuals via `StatusBadge` only: never hand-roll colours. Colour + text/icon always.
+- Tables: shared `DataTable` with server-side pagination, sorting and filters; row actions in a menu; mobile falls back to cards or horizontal scroll with sticky first column.
+- Charts (Recharts): wrap in `ResponsiveContainer`, include axis labels, target/threshold reference lines, and a text/table alternative.
+- Dates/times via one formatter using the configured timezone; relative text for deadlines with absolute value in a tooltip.
+- Every page: loading skeleton, empty state with next-step hint, error state with retry.
+- Never gate security in the UI only; hide nav items by role but rely on server checks.
+- Accessibility: labelled controls, keyboard operable, focus management in dialogs, `aria-live` for save results.
+- Users, departments, KPIs, courses and scores are **read-only** in the UI: no create/edit forms or score-entry grids. Show a "Data last synced at ..." label and explain that data is maintained in the Google Sheet.
+- Course content is shown as links/embeds with a "Mark as viewed" button per item.

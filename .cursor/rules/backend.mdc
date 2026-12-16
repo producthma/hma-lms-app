@@ -1,0 +1,51 @@
+---
+description: Backend rules for services, policies, API routes and Prisma
+globs: src/server/**/*.ts, src/app/api/**/*.ts, src/schemas/**/*.ts, prisma/**/*
+alwaysApply: false
+---
+
+# Backend rules
+
+## Route handlers (`src/app/api/**`)
+```ts
+// pattern
+export async function POST(req: Request) {
+  const actor = await requireUser();                 // 401 if missing/inactive
+  const input = createXSchema.parse(await req.json()); // 422 on failure
+  const result = await xService.create(actor, input);
+  return ok(result, 201);                            // { data }
+}
+```
+- Wrap handlers with a shared `handle()` that converts `AppError` and `ZodError` to the error envelope.
+- No Prisma, no business rules, no role checks inline: call a service.
+
+## Services
+- Signature: `(actor: Actor, input: Dto) => Promise<Result>`. First line authorizes via a policy.
+- Use `prisma.$transaction(async (tx) => {...})` for multi-step writes; pass `tx` into helper functions.
+- Throw `AppError(code, message, details?)` for expected failures; never return `null` for errors.
+- Write `AuditLog` for the events listed in `docs/BUSINESS_RULES.md` section 13, inside the same transaction.
+- Create notifications inside the transaction (rows), send emails after commit through `notification.service.dispatchEmails`.
+
+## Policies (`src/server/policies`)
+- Pure, synchronous where possible, fully unit tested: `canViewUser`, `canViewKpi`, `canViewScores`, `canManageAssignment`, `canGrade`, `canRunSync`.
+- Team scope helper: `getTeamUserIds(actor)` returns active users whose `managerId = actor.id`. Admin bypasses.
+
+## Sheet sync (`src/server/services/sheetSync`)
+- Follow `docs/SHEET_SYNC.md` exactly: `SheetReader` interface (Google implementation + in-memory fake), one parser/validator per tab returning `{valid, issues}`, one `applyX` per entity, one `runSync` orchestrator.
+- Upsert by natural keys; idempotent; never delete; collect row issues instead of throwing; row errors never abort the whole run.
+- Validate integrity against the sheet's final state (manager has reports, department head, unknown references).
+- Scoring, auto-assignment and impact run per score inside the sync (`score.service`, `autoAssign.service`, `impact.service`).
+- The Google client must use the `spreadsheets.readonly` scope.
+
+## Prisma
+- One Prisma client singleton in `lib/db.ts`.
+- Select only needed fields in list queries; use `groupBy`/`count` for aggregates; add indexes from the schema doc.
+- Use `Decimal` for scores; convert in DTO mappers.
+- Schema changes: edit `prisma/schema.prisma`, create a migration, and update `docs/DATABASE_SCHEMA.md` in the same change.
+- Raw SQL for the partial unique index must exist in the first migration.
+- Once production has data, follow `docs/RELEASE_MANAGEMENT.md` section 5 (expand and contract): additive migrations first, never edit applied migrations, never rename/drop a column in the same release that stops using it, run `prisma migrate deploy` as a release step.
+- Risky new features go behind `isFeatureEnabled(flag, actor)`.
+
+## Testing
+- Each service has an integration test against the test database; each endpoint has an access test per role.
+- Time-dependent logic takes `now: Date` as a parameter (default `new Date()`) so tests control time.

@@ -1,0 +1,140 @@
+# UI Specification
+
+**Data note:** users, departments, KPIs, courses and scores come from the Google Sheet and are **read-only in the app**. Every screen that shows synced data displays a small "Data last synced at ..." label. There are no create/edit forms for those entities and no score entry anywhere.
+
+Design goals: clean, dense-but-readable HR dashboard; works on desktop first and is usable on mobile browsers. Use shadcn/ui components, Tailwind, lucide icons, Recharts. Light theme required; dark mode optional.
+
+## 1. Global
+
+- **Layout:** left sidebar (collapsible on mobile into a drawer), top bar with page title, notification bell (unread badge), user menu (profile, change password, sign out).
+- **Navigation by role** (a manager sees employee items too; an admin sees everything):
+  - Everyone: Dashboard, My KPIs, My Training, Library, Notifications
+  - Manager adds: Team Dashboard, Team, KPIs (view), Assignments, Reviews
+  - Admin adds: Org Dashboard, Users (view), Departments (view), Courses (view), Sync, Reports, Settings, Audit Log
+- **Status colours (consistent everywhere):** ON_TRACK green, AT_RISK amber, CRITICAL red; assignment statuses: Assigned (blue), In progress (indigo), Pending review (purple), Completed (green), Failed (red), Overdue (red outline badge), Removed/Cancelled (grey). Always pair colour with text/icon (accessibility).
+- **Every list page** has: search, filters, sort, pagination, empty state, loading skeleton, error state with retry.
+- **Confirmation dialogs** for destructive actions (remove assignment asks for reason; reset-attempts and swap-course show what will change).
+- **"What's new":** after a release, a small dialog/banner on the dashboard shows the latest release notes once per user until dismissed (`lastSeenVersion`); a footer link opens the full history at `/whats-new`. The footer also shows the app version.
+- **Update available:** the client polls `GET /api/health` (version) every few minutes; if the server version differs from the loaded one, show a non-blocking banner "A new version is available, refresh when you're ready".
+- **Maintenance banner:** admins can set a message in Settings (e.g. "Maintenance tonight 10 pm to 10:15 pm") shown on every page.
+- **Toasts** for success/failure. Forms show inline Zod errors.
+- **Dates** shown in the configured timezone; deadlines show relative text ("in 3 days", "2 days overdue") plus absolute date on hover.
+
+## 2. Route map
+
+| Route | Role | Purpose |
+|---|---|---|
+| `/login`, `/forgot-password`, `/reset-password?token=` | public | Auth |
+| `/dashboard` | all | Employee dashboard (5.1) |
+| `/kpis` | all | My KPIs: list, per-KPI detail with trend |
+| `/training` | all | My training (assigned + self-enrolled), tabs by status |
+| `/training/[assignmentId]` | all | Course player: content list, progress, assessment launch |
+| `/assessments/[attemptId]` | all | Take quiz / submit assignment / view result |
+| `/library`, `/library/[courseId]` | all | Browse, filter, enroll |
+| `/notifications` | all | Full list |
+| `/manager` | M A | Team dashboard (5.2) |
+| `/manager/team`, `/manager/team/[userId]` | M A | Team list; employee drill-down (their dashboard view + actions) |
+| `/manager/kpis`, `/manager/kpis/[id]` | M A | Read-only KPI definitions: target, threshold, rule, linked courses, exclusions, latest team results |
+| `/manager/assignments` | M A | Auto-assignment management (FR-19) |
+| `/manager/reviews` | M A | Submissions to grade |
+| `/admin` | A | Org dashboard (5.3) |
+| `/admin/users`, `/admin/users/[id]` | A | Read-only user list/detail, resend welcome email |
+| `/admin/departments` | A | Read-only departments + heads |
+| `/admin/courses`, `/admin/courses/[id]` | A | Read-only course catalogue (all statuses), contents, quiz preview |
+| `/admin/sync`, `/admin/sync/[runId]` | A | Sync status, "Sync now", run history, issue table (5.3a below) |
+| `/admin/reports` | A | Report picker + filters + export |
+| `/admin/settings` | A | Pass mark, overload threshold, default deadline days, reminder days, timezone, sync safety stop |
+| `/admin/audit-log` | A | Filterable log |
+
+## 3. Employee screens
+
+### 3.1 Dashboard (`/dashboard`) — PRD 5.1
+Widgets (top to bottom):
+1. **KPI summary cards:** one per KPI: name, latest value vs target, achievement %, status badge, small sparkline of past cycles. Click → KPI detail.
+2. **Needs attention strip:** overdue items and deadlines within 7 days (title, course, due date, "Continue" button).
+3. **My training:** progress list (progress bar, status badge, deadline, source tag: "Assigned for KPI: X" / "Assigned by manager" / "Self-enrolled", best assessment score).
+4. **Impact:** for completed KPI-linked training, "KPI went from 62% → 81% (+19 pts)" with a small bar pair; show "waiting for next score" when empty.
+5. **Training history:** completed courses, date, score.
+6. **Recommended from library:** up to 5 course cards.
+Empty states: no KPIs yet ("Your manager has not recorded scores"), no training.
+
+### 3.2 My KPIs (`/kpis`)
+Table + detail drawer: line chart of achievement % over cycles with target line (100%) and threshold line; table of cycle, value, target at time, status, note.
+
+### 3.3 Course player (`/training/[assignmentId]`)
+- Header: course title, deadline badge, status, progress bar.
+- Content list: each item is a **link** with a type icon. Embeddable items (YouTube, Google Drive preview) open in an embedded player; others open in a new tab. The employee clicks **Mark as viewed** for each item (progress cannot be tracked inside embeds).
+- **Assessment card:** locked state ("Complete all content to unlock"), attempts left, pass mark, time limit, "Start assessment".
+- If FAILED: explanation and "Ask your manager to reset attempts".
+
+### 3.4 Assessment (`/assessments/[attemptId]`)
+- Quiz: one question per page or scrollable list, progress indicator, timer if limited, answers are autosaved to the server after each answer, so refresh or lost connection loses nothing, confirm on submit. Result: score, pass/fail, which questions were wrong, attempts left.
+- Submission: instructions, text area, file upload, submit; afterwards "Pending review" state and feedback when graded.
+
+### 3.5 Library
+- Search bar + filters (category, skill tag, format, duration, KPI) + card grid (title, tags, format icon, duration, status chip). Course page: description, contents list (titles only), assessment info, supported KPIs, "Enroll" / "Continue" / "Completed on ...".
+
+## 4. Manager screens
+
+### 4.1 Team dashboard (`/manager`) — PRD 5.2
+1. **Team KPI heatmap:** rows = employees, columns = KPIs, cell shows achievement % coloured by status; click a cell → score detail; click a row → employee drill-down. Cycle selector (default latest).
+2. **Team training status:** stat tiles (Assigned, In progress, Pending review, Completed, Overdue, Failed) + stacked bar by employee.
+3. **Action list** (the most important widget): grouped lists with counts: Overdue trainings, Submissions to review, Failed (needs reset/reassign), Employees with Critical KPI and no training, **Overload warnings** (employee has > N active trainings).
+4. **Team impact:** before/after table (employee, KPI, course, baseline → after1 → after2, delta), viewable per KPI and per course; when several courses were completed for the same KPI in the same cycle window, a note explains they share the movement and shows the overlap count.
+5. Quick links: KPI definitions, assignments, reviews.
+
+### 4.2 Assignments (`/manager/assignments`) — FR-19
+Table: employee, course, source, triggering KPI, deadline, status, progress. Row actions: Edit deadline, Toggle mandatory, Swap course, Remove (reason dialog), Reset attempts (when failed). Toolbar: "Assign training" dialog (pick employees, course, deadline, optional KPI). Filters by employee, status, source, KPI, overdue. When the employee has completed the same course before, the row shows "Previously completed on <date>".
+
+### 4.3 KPIs (`/manager/kpis`) — read-only
+List of department KPIs (status, target, threshold, frequency, linked courses count, latest team on-track share). Detail page: definition, training rule (N consecutive cycles, deadline days, mandatory), linked courses, excluded employees, team results by cycle (table + chart). A note explains: "KPIs are maintained in the Google Sheet" with a link to the sheet if configured (`SHEET_URL` env var, optional).
+
+### 4.4 Team results (inside the dashboard and employee drill-down)
+There is no score-entry screen. Managers see calculated results as soon as the sync has run: heatmap cells, per-employee KPI history, and a "No result yet for this cycle" state when the Actuals tab has no row for someone.
+
+### 4.5 Reviews (`/manager/reviews`)
+Queue of submissions: employee, course, submitted at. Detail: text, file download, score input (0 to 100), feedback, Submit grade (shows pass/fail preview vs pass mark).
+
+### 4.6 Employee drill-down
+Reuses the employee dashboard components in read-only mode with a header (name, department) and manager actions (assign training, view history).
+
+## 5. Admin screens
+
+### 5.1 Org dashboard (`/admin`) — PRD 5.3
+1. Summary tiles: total active users, active learners, completion rate, on-time rate, average assessment score.
+2. **KPI health by department:** stacked bars (ON_TRACK/AT_RISK/CRITICAL share).
+3. **Training completion** by department/manager/course over time (line/bar, filterable).
+4. **Overdue and failed** tables with filters and CSV export.
+5. **Course performance:** table (enrollments, completion rate, avg score, pass rate, avg KPI improvement, n).
+6. **Library usage:** top viewed courses, self-enrolled vs assigned split.
+7. Global filters: department, manager, date range; Export buttons (CSV/Excel).
+
+### 5.2 Users (`/admin/users`) — read-only
+Table (name, email, role, department, manager, status) with filters. Detail page shows assignments summary. Actions: **Send welcome emails** (a banner shows how many users are pending; sends to all pending in a throttled batch, or to the selected users; shows progress and failures) and **Resend welcome email** for a single user. Banner: "Users are managed in the Google Sheet (Users tab). To remove someone, set their status to INACTIVE." If a sync reported user-related issues, show a link to them.
+
+### 5.3 Courses (`/admin/courses`) — read-only
+Catalogue table with status filter, linked KPIs, content count, assessment type and a "problems" flag (e.g. stays DRAFT because it failed publish validation, with the reason). Detail: contents (links), quiz preview with questions/options (correct answer visible to admin), mapped KPIs.
+
+### 5.3a Sync (`/admin/sync`)
+- Header: last sync time, status (SUCCESS / PARTIAL / FAILED / RUNNING), duration, **Sync now** button (with "force" checkbox behind a confirmation that explains the safety stops).
+- Per-tab summary cards (created / updated / unchanged / deactivated / errors), plus counters for `Actuals` rows **not final** and rows **waiting for their cycle to end**.
+- **Issues table:** tab, row number, key, code, message; filter by tab/code; **Download CSV**; link text "Open the sheet" if `SHEET_URL` is set.
+- Run history list. Banner on the admin dashboard when the last run is PARTIAL/FAILED or older than 3 intervals.
+
+### 5.4 Settings (`/admin/settings`)
+Pass mark, overload threshold, default deadline days, reminder days, timezone, sync safety-stop percentage. Each change audited.
+
+### 5.5 Audit log
+Filterable table with before/after JSON diff viewer.
+
+## 6. Component inventory (build once, reuse)
+
+`StatusBadge` (score + assignment), `KpiCard`, `Sparkline`, `TrendChart`, `Heatmap`, `ProgressBar`, `DeadlineBadge`, `SourceTag`, `StatTile`, `DataTable` (server-side pagination/sort/filter), `FilterBar`, `ConfirmDialog`, `ReasonDialog`, `EmptyState`, `CourseCard`, `ContentList`, `QuizRunner`, `FileUploader` (submission files only), `UserPicker` (assignments), `CoursePicker` (assignments), `CycleSelector`, `SyncStatusLabel`, `IssuesTable`, `NotificationBell`, `PageHeader`.
+
+## 7. Accessibility and quality bar
+
+- Keyboard-operable everywhere, visible focus, labelled inputs, `aria-live` for toasts and save results.
+- Colour is never the only status indicator.
+- Heatmap and charts have a table fallback / accessible text summary.
+- Forms prevent double-submit; mutations show pending state.
+- Mobile: tables become stacked cards or scroll horizontally with sticky first column; heatmap scrolls horizontally.
