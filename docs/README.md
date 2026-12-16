@@ -1,0 +1,59 @@
+# KPI-Linked Training & Performance Tool
+
+Internal HR web app (~105 employees, 7+ departments) where **KPI scores drive training**.
+A **Google Sheet is the master** for users, departments, KPIs, courses and KPI results (one-way sync, read-only in the app). The app calculates scores from the raw results in the sheet. When a score falls below a KPI's threshold, the app **auto-assigns** the mapped courses. Employees complete the content and pass an assessment. Dashboards for employees, managers and admins show progress, gaps and before/after impact.
+
+This repo is meant to be built with **Cursor**. Everything the AI needs is in this folder.
+
+## Document index
+
+| File | Purpose | Read it when |
+|---|---|---|
+| `docs/Problem statement.md` | Why we are building this: problem, users, goals, scope, risks | Start here |
+| `docs/Engineering.md` | Engineering overview: architecture, decisions, modules, security, delivery plan | Orientation for developers |
+| `docs/edge-cases.md` | Unusual situations, expected behaviour, and open decisions (Q1 to Q12) | Writing logic and tests |
+| `docs/SHEET_SYNC.md` | Google Sheets one-way sync: tabs and columns, sync algorithm, validation, issue codes | Building the sync, preparing the real sheet |
+| `docs/ARCHITECTURE.md` | Stack, folder structure, layering, conventions, env vars | Scaffolding and any structural decision |
+| `docs/DATABASE_SCHEMA.md` | Full Prisma schema + constraints and indexes | Building models, migrations, seed |
+| `docs/BUSINESS_RULES.md` | KPI scoring formulas, scores from the sheet, auto-assignment engine, assessments, user lifecycle, impact tracking, cron jobs | Writing any service logic. **Source of truth for behaviour** |
+| `docs/API_SPEC.md` | Every endpoint, role access, request/response shape | Building route handlers and API clients |
+| `docs/UI_SPEC.md` | Routes, screens, dashboard widgets, components, states | Building pages |
+| `docs/BUILD_PLAN.md` | Phased task checklist with acceptance criteria | Planning and tracking work |
+| `docs/RELEASE_MANAGEMENT.md` | Staging/production, releases, rollback, DB migration rules, upgrades, feature flags, backups | Planning go-live and every change after it |
+| `docs/TESTING.md` | Test strategy and the must-have test cases | Writing tests |
+| `.cursor/rules/*.mdc` | Cursor rules, loaded automatically | Always on |
+
+The product source of truth is the PRD (FR-1 to FR-36). Where this pack makes a decision the PRD left open, it is marked **[Decision]**.
+
+## How to use this with Cursor
+
+1. Create an empty repo folder and copy this whole pack into it (keep `.cursor/` and `docs/`).
+2. Open the folder in Cursor. Check that the rules show up under *Settings → Rules*.
+3. Paste your master prompt into a new Agent chat (the prompts are kept outside this repo). It tells Cursor to read the docs in this folder.
+4. Run **one phase at a time** (Phase 0, Phase 1, ...). Finish each phase's acceptance checks before starting the next.
+5. After each phase, tick the boxes in `docs/BUILD_PLAN.md`, commit, and start a **new chat** for the next phase so context stays clean.
+6. If Cursor drifts from the docs, tell it: *"Re-read docs/BUSINESS_RULES.md section X and fix."*
+
+## Tech stack (defaults, since there were no constraints)
+
+Next.js (App Router) + TypeScript, PostgreSQL + Prisma, NextAuth (credentials), Tailwind + shadcn/ui, Recharts, Zod, React Hook Form, TanStack Query, Nodemailer (SMTP), Vitest + Playwright. Details in `docs/ARCHITECTURE.md`.
+
+## Decisions made on top of the PRD
+
+- **[Decision]** The Google Sheet is the master for departments, users, KPIs, courses, quiz questions, KPI→course links and KPI results. Sync is **one-way and read-only**; the app never writes to the sheet.
+- **[Decision]** **Nobody enters scores** in the app or the sheet. The sheet's `Actuals` tab holds the raw on-the-job result per employee, KPI and cycle; the app calculates achievement % and status. This replaces PRD FR-10, FR-11 and FR-13.
+- **[Decision]** KPIs are defined in the sheet's `KPIs` tab instead of in the app; managers/HR maintain it via Google Sheets permissions. KPI templates and in-app KPI forms are dropped.
+- **[Decision]** Course content is links (YouTube, Drive, PDF URL). Employees click "Mark as viewed". Only submission files are uploaded in the app.
+- **[Decision]** Removing someone = `status INACTIVE` in the sheet. Sync never deletes data and has safety stops.
+- **[Decision]** Only scores below the KPI threshold (CRITICAL) auto-assign training; all mapped courses are assigned, no cap; overload warning at > 5 active.
+- **[Decision]** Timezone `Asia/Kolkata` (configurable); sync every 10 minutes plus "Sync now".
+- **[Decision]** Assessment unlocks after all content items are marked viewed.
+
+## Open items
+
+All design questions are decided (see `docs/DECISIONS.md` and `docs/edge-cases.md`). What remains are tasks outside the docs:
+
+1. Prepare the real Google Sheet from the tab layouts in `docs/SHEET_SYNC.md`, with HR-only edit permissions (section 9).
+2. Load the existing course list, content links and quiz questions into the course tabs.
+3. HR sets `final = TRUE` on each month's results once checked; agree the monthly date by which HR finishes this.
+4. Set up staging, backups, monitoring and the release calendar (`docs/RELEASE_MANAGEMENT.md` section 12).

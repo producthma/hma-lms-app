@@ -1,0 +1,49 @@
+---
+description: Project-wide rules for the KPI-Linked Training tool
+alwaysApply: true
+---
+
+# Project: KPI-Linked Training & Performance Tool
+
+Internal HR app for ~105 employees. KPI scores drive auto-assigned training. Roles: EMPLOYEE, MANAGER (department heads), ADMIN.
+
+**A Google Sheet is the master for users, departments, KPIs, courses, quiz questions, KPI→course links and KPI results (`Actuals`). Sync is one-way and read-only. Nobody enters scores anywhere; the app calculates achievement % and status from the raw results.**
+
+## Source of truth
+- Why and what: `docs/Problem statement.md`; overview: `docs/Engineering.md`; unusual cases: `docs/edge-cases.md` (implement and test every Covered/Default row; use the ID in test names).
+- Sheet sync: `docs/SHEET_SYNC.md`. Behaviour: `docs/BUSINESS_RULES.md` (always read the relevant section before writing logic).
+- Data: `docs/DATABASE_SCHEMA.md`. Endpoints: `docs/API_SPEC.md`. Screens: `docs/UI_SPEC.md`. Structure: `docs/ARCHITECTURE.md`. Order of work: `docs/BUILD_PLAN.md`.
+- If a doc is ambiguous or conflicts with a request, **stop and ask** instead of guessing. Record any decision in `docs/DECISIONS.md`.
+
+## Stack
+Next.js App Router + TypeScript (strict), Prisma + PostgreSQL, NextAuth credentials, Zod, Tailwind + shadcn/ui, Recharts, TanStack Query, React Hook Form, Vitest, Playwright.
+
+## Non-negotiable rules
+0. **Sheet-managed data is read-only in the app.** Users, departments, KPIs, exclusions, courses, content, questions, links and scores are written ONLY by `src/server/services/sheetSync`. Never add create/update/delete endpoints, forms or imports for them, and never write to the Google Sheet.
+1. **Layering:** route handlers are thin (auth → Zod → service → envelope). Business logic only in `src/server/services`. Authorization only in `src/server/policies` and called from services. No Prisma in components or handlers.
+2. **Authorization on every read and write.** Never trust role or ids from the client. Managers are scoped to their team (`managerId`) and own department. Add a negative test for every scoped endpoint.
+3. **Transactions:** each synced score + auto-assign + impact update + audit happen in one `prisma.$transaction`. Send emails after commit; email failure never rolls back.
+4. **Idempotency:** auto-assignment and the daily cron must never create duplicates (use the partial unique index and `dedupeKey`).
+5. **History is immutable:** scores snapshot target/threshold/direction/department. Sync never hard-deletes; removal is `status = INACTIVE` in the sheet; vanished rows are only flagged.
+6. **Pure logic in pure functions** (`scoring.ts`, `cycles.ts`) with unit tests.
+7. **Settings** (pass mark, overload N, etc.) are read from the `Setting` table, never hard-coded.
+8. **Validation:** every input validated with a Zod schema in `src/schemas`, shared by client and server.
+9. **Errors:** use the envelope and error codes from `ARCHITECTURE.md`; business-rule failures use the exact `details.code` strings from `API_SPEC.md`.
+10. **Files are private:** the only uploads are submission files, served through the authenticated files endpoint. Course content is links.
+11. **Sync tests use a fake `SheetReader`** with fixtures; never call Google in tests.
+
+## Code style
+- TypeScript strict, no `any`, no non-null `!` without a comment. Prefer `type` imports.
+- Server components by default; add `"use client"` only for interactivity.
+- Small functions, early returns, descriptive names. No dead code or commented-out blocks.
+- Dates: store UTC, compute cycle boundaries in the configured timezone, format in UI with the configured timezone.
+- Money-like or ratio numbers use Prisma `Decimal`; convert to number only at the DTO boundary.
+- Every UI list has loading, empty and error states; destructive actions use confirm/reason dialogs.
+- Accessible by default: labels, focus states, aria-live for toasts; colour never the only signal.
+
+## Workflow rules
+- Work **one phase at a time** from `docs/BUILD_PLAN.md`. Do not build features from later phases.
+- Before coding a task: list the files you'll touch and the docs sections you're following.
+- After coding: run `npm run lint && npm run typecheck && npm run test`, fix failures, then summarise what changed and which acceptance checks pass.
+- Write or update tests with the code (see `docs/TESTING.md`). Do not mark a task done without tests.
+- Do not add dependencies outside the stack without asking. Do not change the Prisma schema without updating `docs/DATABASE_SCHEMA.md`.
