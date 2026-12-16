@@ -6,6 +6,8 @@ import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
 import { getUser } from "@/server/services/user.service";
 
+export const instant = false;
+
 export default async function AdminUserPage({
   params,
 }: {
