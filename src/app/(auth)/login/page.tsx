@@ -12,6 +12,8 @@ import { getCurrentActor } from "@/server/auth/currentUser";
 
 import { LoginForm } from "./login-form";
 
+export const instant = false;
+
 export default async function LoginPage({
   searchParams,
 }: {

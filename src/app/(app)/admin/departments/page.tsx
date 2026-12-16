@@ -11,6 +11,8 @@ import {
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listDepartments } from "@/server/services/department.service";
 
+export const instant = false;
+
 export default async function DepartmentsPage() {
   const actor = await getCurrentActor();
   if (!actor) {

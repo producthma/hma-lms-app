@@ -5,6 +5,8 @@ import { AppShell } from "@/components/shared/app-shell";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { getMe } from "@/server/services/user.service";
 
+export const instant = false;
+
 export default async function AuthenticatedLayout({
   children,
 }: {

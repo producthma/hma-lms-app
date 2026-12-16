@@ -10,6 +10,8 @@ import { listUsersSchema } from "@/schemas/users";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listUsers } from "@/server/services/user.service";
 
+export const instant = false;
+
 export default async function AdminUsersPage({
   searchParams,
 }: {
