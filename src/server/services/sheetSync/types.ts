@@ -4,6 +4,10 @@ export type SheetTabs = {
   Departments?: SheetGrid;
   Users?: SheetGrid;
   KPIs?: SheetGrid;
+  Courses?: SheetGrid;
+  CourseContent?: SheetGrid;
+  QuizQuestions?: SheetGrid;
+  KpiCourseLinks?: SheetGrid;
   KpiExclusions?: SheetGrid;
   Actuals?: SheetGrid;
 };

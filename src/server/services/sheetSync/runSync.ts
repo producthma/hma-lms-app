@@ -5,6 +5,7 @@ import { mailer } from "@/server/lib/mailer";
 import { prisma } from "@/server/lib/db";
 import { getSyncMassDeactivationPct } from "@/server/lib/settings";
 
+import { applyCourseSync } from "./applyCourseSync";
 import { applyKpiSync } from "./applyKpiSync";
 import { GoogleSheetReader } from "./googleSheetReader";
 import { planOrgSync } from "./planOrgSync";
@@ -67,18 +68,29 @@ export async function runSync(input: {
           syncRunId: run.id,
           actorId: input.actorId ?? null,
           now,
+          writeScores: false,
         });
-    const issues = [...plan.issues, ...(kpiPlan?.issues ?? [])];
+    const coursePlan = plan.aborted ? null : await applyCourseSync({ tabs });
+    if (!plan.aborted) {
+      await applyKpiSync({
+        tabs,
+        syncRunId: run.id,
+        actorId: input.actorId ?? null,
+        now,
+        writeDefinitions: false,
+      });
+    }
+    const issues = [...plan.issues, ...(kpiPlan?.issues ?? []), ...(coursePlan?.issues ?? [])];
+    const attention = [...(kpiPlan?.issues ?? []), ...(coursePlan?.issues ?? [])].some((issue) => issue.severity === "ERROR");
     const finished = await prisma.syncRun.update({
       where: { id: run.id },
       data: {
-        status: kpiPlan && kpiPlan.issues.some((issue) => issue.severity === "ERROR") && plan.status === "SUCCESS"
-          ? "PARTIAL"
-          : plan.status,
+        status: attention && plan.status === "SUCCESS" ? "PARTIAL" : plan.status,
         finishedAt: now,
         summary: {
           ...plan.summary,
           ...(kpiPlan?.summary ?? {}),
+          ...(coursePlan?.summary ?? {}),
           missingFromSheet: plan.missingFromSheet,
         },
       },

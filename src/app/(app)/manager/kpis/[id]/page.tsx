@@ -45,6 +45,20 @@ export default async function ManagerKpiDetailPage({
         </p>
       </div>
       <div>
+        <h2 className="text-lg font-medium">Linked courses</h2>
+        {kpi.courses.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No courses are linked to this KPI.</p>
+        ) : (
+          <ul className="list-disc pl-5 text-sm">
+            {kpi.courses.map((course) => (
+              <li key={course.id}>
+                {course.title} ({course.courseCode}, {course.status})
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div>
         <h2 className="text-lg font-medium">Exclusions</h2>
         {kpi.exclusions.length === 0 ? (
           <p className="text-sm text-muted-foreground">No one is excluded.</p>

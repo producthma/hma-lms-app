@@ -338,7 +338,17 @@ describe("organisation sheet sync", () => {
   it("EC-S22 reads organisation tabs in one batch", () => {
     expect(SHEETS_READONLY_SCOPE).toBe("https://www.googleapis.com/auth/spreadsheets.readonly");
     const request = buildBatchGetRequest("sheet-id");
-    expect(request.ranges).toEqual(["Departments", "Users", "KPIs", "KpiExclusions", "Actuals"]);
+    expect(request.ranges).toEqual([
+      "Departments",
+      "Users",
+      "KPIs",
+      "Courses",
+      "CourseContent",
+      "QuizQuestions",
+      "KpiCourseLinks",
+      "KpiExclusions",
+      "Actuals",
+    ]);
     expect(request.valueRenderOption).toBe("UNFORMATTED_VALUE");
   });
 

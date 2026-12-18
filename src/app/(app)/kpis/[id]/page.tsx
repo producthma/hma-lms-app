@@ -41,6 +41,7 @@ export default async function KpiDetailPage({
       <p className="text-sm text-muted-foreground">
         Target {kpi.target} {kpi.unit}. Threshold {kpi.thresholdPct}%. Read-only.
       </p>
+      <LinkedCourses courses={kpi.courses} />
       <KpiTrendChart points={history} thresholdPct={kpi.thresholdPct} />
       <Table>
         <TableHeader>
@@ -65,6 +66,34 @@ export default async function KpiDetailPage({
         </TableBody>
       </Table>
     </section>
+  );
+}
+
+function LinkedCourses({
+  courses,
+}: {
+  courses: { id: string; title: string; courseCode: string; status: string }[];
+}) {
+  return (
+    <div>
+      <h2 className="text-lg font-medium">Linked courses</h2>
+      {courses.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No courses are linked to this KPI.</p>
+      ) : (
+        <ul className="list-disc pl-5 text-sm">
+          {courses.map((course) => (
+            <li key={course.id}>
+              {course.status === "PUBLISHED" ? (
+                <Link className="underline" href={`/library/${course.id}`}>{course.title}</Link>
+              ) : (
+                course.title
+              )}{" "}
+              ({course.courseCode}, {course.status})
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
