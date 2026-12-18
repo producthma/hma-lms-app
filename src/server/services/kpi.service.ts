@@ -43,7 +43,7 @@ export async function getKpi(actor: Actor, id: string) {
     where: { id },
     include: {
       department: { select: { id: true, name: true } },
-      courses: { include: { course: { select: { id: true, title: true, courseCode: true } } } },
+      courses: { include: { course: { select: { id: true, title: true, courseCode: true, status: true } } } },
       exclusions: { select: { userId: true, reason: true } },
     },
   });

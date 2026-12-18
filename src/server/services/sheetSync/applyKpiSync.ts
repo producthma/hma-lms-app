@@ -11,6 +11,8 @@ export async function applyKpiSync(input: {
   syncRunId: string;
   actorId: string | null;
   now: Date;
+  writeDefinitions?: boolean;
+  writeScores?: boolean;
 }): Promise<KpiSyncPlan> {
   const [departments, kpis, scores, employees] = await Promise.all([
     prisma.department.findMany({ select: { id: true, name: true } }),
@@ -66,6 +68,12 @@ export async function applyKpiSync(input: {
     if (!departmentId) {
       continue;
     }
+    if (input.writeDefinitions === false) {
+      if (kpi.existingId) {
+        kpiIds.set(`${kpi.departmentName.toLowerCase()}::${kpi.name.toLowerCase()}`, kpi.existingId);
+      }
+      continue;
+    }
     const data = {
       name: kpi.name,
       description: kpi.description,
@@ -86,7 +94,8 @@ export async function applyKpiSync(input: {
     kpiIds.set(`${kpi.departmentName.toLowerCase()}::${kpi.name.toLowerCase()}`, saved.id);
   }
 
-  for (const exclusion of plan.exclusions) {
+  if (input.writeDefinitions !== false) {
+    for (const exclusion of plan.exclusions) {
     const kpiId = kpiIds.get(exclusion.kpiKey);
     const user = employees.find((employee) => employee.email === exclusion.userEmail);
     if (!kpiId || !user) {
@@ -97,6 +106,11 @@ export async function applyKpiSync(input: {
       update: { reason: exclusion.reason },
       create: { kpiId, userId: user.id, reason: exclusion.reason },
     });
+    }
+  }
+
+  if (input.writeScores === false) {
+    return plan;
   }
 
   const written: typeof plan.scores = [];
