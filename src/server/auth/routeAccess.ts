@@ -29,7 +29,11 @@ export function routeDecision(input: {
 }
 
 function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.has(pathname) || pathname.startsWith("/api/auth");
+  return (
+    PUBLIC_PATHS.has(pathname) ||
+    pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/api/cron/")
+  );
 }
 
 function isAdminPath(pathname: string): boolean {
