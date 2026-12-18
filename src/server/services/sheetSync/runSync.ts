@@ -5,6 +5,7 @@ import { mailer } from "@/server/lib/mailer";
 import { prisma } from "@/server/lib/db";
 import { getSyncMassDeactivationPct } from "@/server/lib/settings";
 
+import { applyKpiSync } from "./applyKpiSync";
 import { GoogleSheetReader } from "./googleSheetReader";
 import { planOrgSync } from "./planOrgSync";
 import type { DbDepartment, DbUser, OrgSyncPlan, SheetReader } from "./types";
@@ -59,20 +60,32 @@ export async function runSync(input: {
     if (!plan.aborted) {
       await applyPlan(plan, run.id, input.actorId ?? null, now);
     }
+    const kpiPlan = plan.aborted
+      ? null
+      : await applyKpiSync({
+          tabs,
+          syncRunId: run.id,
+          actorId: input.actorId ?? null,
+          now,
+        });
+    const issues = [...plan.issues, ...(kpiPlan?.issues ?? [])];
     const finished = await prisma.syncRun.update({
       where: { id: run.id },
       data: {
-        status: plan.status,
+        status: kpiPlan && kpiPlan.issues.some((issue) => issue.severity === "ERROR") && plan.status === "SUCCESS"
+          ? "PARTIAL"
+          : plan.status,
         finishedAt: now,
         summary: {
           ...plan.summary,
+          ...(kpiPlan?.summary ?? {}),
           missingFromSheet: plan.missingFromSheet,
         },
       },
     });
-    if (plan.issues.length > 0) {
+    if (issues.length > 0) {
       await prisma.syncIssue.createMany({
-        data: plan.issues.map((item) => ({ ...item, syncRunId: run.id })),
+        data: issues.map((item) => ({ ...item, syncRunId: run.id })),
       });
     }
     await notifyAdmins(plan, run.id);
