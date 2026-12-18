@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { ContentPlayer } from "@/components/training/content-player";
+import { StartAssessment } from "@/components/training/start-assessment";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
 import { getPlayer } from "@/server/services/enrollment.service";
@@ -25,7 +26,9 @@ export default async function TrainingPlayerPage({
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold">{player.course.title}</h1>
       <p className="text-sm text-muted-foreground">
-        {player.status}. Progress {player.progress.viewed} of {player.progress.total} ({player.progress.progressPct}%).
+        {player.status}
+        {player.deadline ? ` · Due ${player.deadline.toISOString().slice(0, 10)}` : ""}
+        {player.isOverdue ? " · Overdue" : ""}. Progress {player.progress.viewed} of {player.progress.total} ({player.progress.progressPct}%).
       </p>
       <div className="h-2 rounded-full bg-muted">
         <div className="h-2 rounded-full bg-primary" style={{ width: `${player.progress.progressPct}%` }} />
@@ -36,11 +39,18 @@ export default async function TrainingPlayerPage({
       <article className="rounded-xl border p-4">
         <h2 className="font-medium">Assessment</h2>
         {player.assessment ? (
-          <p className="text-sm text-muted-foreground">
-            {player.assessment.unlocked
-              ? `${player.assessment.type} is unlocked. Starting an attempt comes in the assessment release.`
-              : "Complete all content to unlock."}
-          </p>
+          <div className="space-y-2 text-sm">
+            <p>
+              {player.assessment.type}. {player.assessment.attemptsLeft} attempts left.
+              {player.assessment.timeLimitMinutes ? ` Time limit ${player.assessment.timeLimitMinutes} minutes.` : ""}
+            </p>
+            {player.status === "FAILED" ? <p>Ask your manager to reset attempts.</p> : null}
+            {player.assessment.unlocked ? (
+              <StartAssessment assignmentId={player.id} attemptId={player.assessment.inProgressAttemptId} />
+            ) : (
+              <p>Complete all content to unlock.</p>
+            )}
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">This course has no assessment.</p>
         )}
