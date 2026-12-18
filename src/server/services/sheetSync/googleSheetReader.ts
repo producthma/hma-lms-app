@@ -5,7 +5,7 @@ import type { SheetGrid, SheetReader, SheetTabs } from "./types";
 export const SHEETS_READONLY_SCOPE =
   "https://www.googleapis.com/auth/spreadsheets.readonly";
 
-export const ORG_TAB_RANGES = ["Departments", "Users"] as const;
+export const ORG_TAB_RANGES = ["Departments", "Users", "KPIs", "KpiExclusions", "Actuals"] as const;
 
 export function privateKeyFromEnv(raw: string | undefined): string | undefined {
   return raw?.replace(/\\n/g, "\n");
@@ -49,7 +49,13 @@ export class GoogleSheetReader implements SheetReader {
     const tabs: SheetTabs = {};
     for (const range of ranges) {
       const title = range.range?.split("!")[0]?.replace(/^'|'$/g, "");
-      if (title === "Departments" || title === "Users") {
+      if (
+        title === "Departments" ||
+        title === "Users" ||
+        title === "KPIs" ||
+        title === "KpiExclusions" ||
+        title === "Actuals"
+      ) {
         tabs[title] = asGrid(range.values);
       }
     }

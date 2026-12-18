@@ -3,6 +3,9 @@ export type SheetGrid = string[][];
 export type SheetTabs = {
   Departments?: SheetGrid;
   Users?: SheetGrid;
+  KPIs?: SheetGrid;
+  KpiExclusions?: SheetGrid;
+  Actuals?: SheetGrid;
 };
 
 export interface SheetReader {
