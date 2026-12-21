@@ -49,6 +49,7 @@ export async function getPlayer(actor: Actor, assignmentId: string) {
       },
       progress: true,
       attempts: { where: { status: "IN_PROGRESS" }, select: { id: true }, take: 1 },
+      triggeringKpi: { select: { id: true, name: true } },
     },
   });
   if (!assignment || assignment.userId !== actor.id) {
@@ -76,6 +77,8 @@ export async function getPlayer(actor: Actor, assignmentId: string) {
       url: item.url,
       viewed: viewedIds.includes(item.id),
     })),
+    source: assignment.source,
+    kpi: assignment.triggeringKpi,
     deadline: assignment.deadline,
     isOverdue: isOverdue({ deadline: assignment.deadline, status: assignment.status, now: new Date() }),
     assessment: assignment.course.assessment

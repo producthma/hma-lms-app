@@ -21,7 +21,7 @@ export default async function TrainingPage() {
           <li key={row.id} className="rounded-xl border p-4">
             <Link className="font-medium underline" href={`/training/${row.id}`}>{row.course.title}</Link>
             <p className="text-sm text-muted-foreground">
-              {row.status} · {row.source} · {row.progressPct}% viewed
+              {row.status} · {row.source}{row.kpi ? ` · ${row.kpi.name}` : ""} · {row.progressPct}% viewed
               {row.isOverdue ? " · Overdue" : ""}
               {row.isLate ? " · Completed late" : ""}
               {row.bestScorePct != null ? ` · Best ${row.bestScorePct}%` : ""}

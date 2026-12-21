@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/table";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { prisma } from "@/server/lib/db";
-import { listAssignments, assignTraining } from "@/server/services/assignment.service";
+import { listAssignments, assignTraining, overloadWarnings } from "@/server/services/assignment.service";
 
 export const instant = false;
 
@@ -30,6 +30,7 @@ export default async function ManagerAssignmentsPage({
     source: text(params.source) as "MANAGER" | undefined || undefined,
     overdue: text(params.overdue) === "true",
   });
+  const warnings = await overloadWarnings(actor);
   const [courses, people] = await Promise.all([
     prisma.course.findMany({ where: { status: "PUBLISHED" }, select: { id: true, title: true }, orderBy: { title: "asc" } }),
     prisma.user.findMany({
@@ -41,6 +42,13 @@ export default async function ManagerAssignmentsPage({
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold">Assignments</h1>
+      {warnings.length > 0 ? (
+        <ul className="text-sm">
+          {warnings.map((warning) => (
+            <li key={warning.user.id}>{warning.user.name} has {warning.activeCount} active trainings, above {warning.warnAt}.</li>
+          ))}
+        </ul>
+      ) : null}
       <form className="flex flex-wrap gap-2" action={assign}>
         <select className="rounded border px-2 py-1" name="userId" required aria-label="Employee">
           {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}

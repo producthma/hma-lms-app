@@ -3,7 +3,10 @@ import { Prisma } from "@prisma/client";
 import { getCycleBounds } from "@/server/lib/cycles";
 import { prisma } from "@/server/lib/db";
 
-import { onScoreSynced, planKpiSync, scoreNotifications, type KpiSyncPlan } from "./planKpiSync";
+import { runAutoAssign, type AutoAssignResult } from "@/server/services/autoAssign.service";
+import { recomputeImpact } from "@/server/services/impact.service";
+
+import { planKpiSync, scoreNotifications, type KpiSyncPlan } from "./planKpiSync";
 import type { SheetTabs } from "./types";
 
 export async function applyKpiSync(input: {
@@ -114,6 +117,7 @@ export async function applyKpiSync(input: {
   }
 
   const written: typeof plan.scores = [];
+  const autoAssign: AutoAssignResult = { created: 0, skipped: [] };
   for (const score of plan.scores) {
     const kpiId = score.kpiId ?? kpiIds.get(score.kpiKey);
     const departmentId = departmentIds.get(score.departmentName.toLowerCase());
@@ -166,12 +170,15 @@ export async function applyKpiSync(input: {
           },
         });
       }
-      onScoreSynced({ id: row.id, userId: score.userId, kpiId, status: score.status });
-      return row;
+      const assigned = await runAutoAssign(tx, row.id, { now: input.now, syncRunId: input.syncRunId });
+      await recomputeImpact(tx, row.userId, row.kpiId);
+      return { row, assigned };
     });
+    autoAssign.created += saved.assigned.created;
+    autoAssign.skipped.push(...saved.assigned.skipped);
     written.push(score);
-    void saved;
   }
+  plan.autoAssign = autoAssign;
 
   for (const notice of scoreNotifications(written)) {
     await prisma.notification.create({
