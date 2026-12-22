@@ -75,7 +75,7 @@ export async function runSync(input: {
           now,
           writeScores: false,
         });
-    const coursePlan = plan.aborted ? null : await applyCourseSync({ tabs });
+    const coursePlan = plan.aborted ? null : await applyCourseSync({ tabs, actorId: input.actorId ?? null });
     const scorePlan = plan.aborted
       ? null
       : await applyKpiSync({
@@ -106,19 +106,58 @@ export async function runSync(input: {
         data: issues.map((item) => ({ ...item, syncRunId: run.id })),
       });
     }
+    await writeSyncAudits(run.id, input.actorId ?? null, Boolean(input.force), {
+      status: finished.status,
+      summary: finished.summary,
+    });
     await notifyAdmins(finished.status, issues, run.id);
     return finished;
   } catch (error) {
+    const summary = { error: error instanceof Error ? error.message : "Sync failed" };
     await prisma.syncRun.update({
       where: { id: run.id },
       data: {
         status: "FAILED",
         finishedAt: now,
-        summary: { error: error instanceof Error ? error.message : "Sync failed" },
+        summary,
       },
+    });
+    await writeSyncAudits(run.id, input.actorId ?? null, Boolean(input.force), {
+      status: "FAILED",
+      summary,
     });
     await notifyFailure(run.id);
     throw error;
+  }
+}
+
+async function writeSyncAudits(
+  runId: string,
+  actorId: string | null,
+  force: boolean,
+  after: Prisma.InputJsonValue,
+) {
+  await prisma.auditLog.create({
+    data: {
+      actorId,
+      action: "SYNC_RUN",
+      entityType: "SyncRun",
+      entityId: runId,
+      after,
+      reason: actorId ? "Sync now" : null,
+    },
+  });
+  if (force) {
+    await prisma.auditLog.create({
+      data: {
+        actorId,
+        action: "SYNC_FORCED",
+        entityType: "SyncRun",
+        entityId: runId,
+        after,
+        reason: "Sync now (force)",
+      },
+    });
   }
 }
 
@@ -246,6 +285,18 @@ async function applyPlan(plan: OrgSyncPlan, syncRunId: string, actorId: string |
               pending.push(noticeId);
             }
           }
+        }
+        if (existing && existing.departmentId !== departmentId) {
+          await tx.auditLog.create({
+            data: {
+              actorId,
+              action: "USER_TRANSFERRED",
+              entityType: "User",
+              entityId: saved.id,
+              before: { departmentId: existing.departmentId },
+              after: { departmentId },
+            },
+          });
         }
         if (existing && existing.role !== user.role) {
           const admins = await tx.user.findMany({
