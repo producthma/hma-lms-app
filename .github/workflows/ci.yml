@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Manual production release
+        type: boolean
+        default: false
 
 jobs:
   check:
@@ -19,3 +25,31 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
+      - name: E2E
+        run: npm run test:e2e
+        env:
+          DATABASE_URL_TEST: ${{ secrets.DATABASE_URL_TEST }}
+
+  staging:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy staging
+        run: echo "Deploy the main build to the staging Vercel project. Staging uses its own database, sheet, and mail allow-list."
+
+  production:
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    needs: check
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm backup
+        run: echo "Take and verify a database backup before migrating."
+      - name: Migrate
+        run: echo "Run npx prisma migrate deploy against production after the backup."
+      - name: Deploy production
+        run: echo "Deploy the approved tagged build. Keep the previous build for rollback."

@@ -19,7 +19,7 @@ const consoleMailer: Mailer = {
   },
 };
 
-function smtpMailer(env: NodeJS.ProcessEnv): Mailer {
+function smtpMailer(env: MailEnv): Mailer {
   const port = Number(env.SMTP_PORT || "587");
   const transport = nodemailer.createTransport({
     host: env.SMTP_HOST,
@@ -41,18 +41,41 @@ function smtpMailer(env: NodeJS.ProcessEnv): Mailer {
   };
 }
 
-export function createMailer(env: NodeJS.ProcessEnv = process.env): Mailer {
+type MailEnv = Record<string, string | undefined>;
+
+export function createMailer(env: MailEnv = process.env): Mailer {
+  const inner = env.APP_ENV === "production" && env.SMTP_HOST
+    ? smtpMailer(env)
+    : env.APP_ENV === "production"
+      ? {
+          async send() {
+            throw new Error("SMTP is not configured");
+          },
+        }
+      : consoleMailer;
+  return {
+    async send(message) {
+      if (!canSendEmail(message.to, env)) {
+        console.info(`[mail] skipped ${message.to} outside the allow-list`);
+        return;
+      }
+      await inner.send(message);
+    },
+  };
+}
+
+export function canSendEmail(to: string, env: MailEnv = process.env): boolean {
   if (env.APP_ENV === "production") {
-    if (!env.SMTP_HOST) {
-      return {
-        async send() {
-          throw new Error("SMTP is not configured");
-        },
-      };
-    }
-    return smtpMailer(env);
+    return true;
   }
-  return consoleMailer;
+  const allow = (env.EMAIL_ALLOWLIST ?? "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  if (allow.length === 0) {
+    return env.APP_ENV !== "staging";
+  }
+  return allow.includes(to.trim().toLowerCase());
 }
 
 export const mailer = createMailer();

@@ -19,6 +19,9 @@ export default async function TrainingPlayerPage({
   }
   const { assignmentId } = await params;
   const player = await loadPlayer(actor, assignmentId);
+  if (player === "removed") {
+    return <p role="status">Your manager removed this training.</p>;
+  }
   if (!player) {
     notFound();
   }
@@ -65,6 +68,9 @@ async function loadPlayer(actor: NonNullable<Awaited<ReturnType<typeof getCurren
   } catch (error) {
     if (error instanceof AppError && error.code === "NOT_FOUND") {
       return null;
+    }
+    if (error instanceof AppError && error.details && typeof error.details === "object" && "code" in error.details && error.details.code === "ASSIGNMENT_NOT_ACTIVE") {
+      return "removed" as const;
     }
     throw error;
   }

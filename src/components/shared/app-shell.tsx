@@ -7,6 +7,7 @@ import { signOut } from "next-auth/react";
 import { Bell, LogOut, Menu } from "lucide-react";
 import type { Role } from "@prisma/client";
 
+import { ReleaseChrome, VersionFooter } from "@/components/shared/release-chrome";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -58,19 +59,38 @@ export function AppShell({
   children,
   user,
   unread,
+  version,
+  staging,
+  maintenanceMessage,
+  showWhatsNew,
+  notes,
 }: {
   children: ReactNode;
   user: { name: string; email: string; role: Role; emailNotifications: boolean };
   unread: number;
+  version: string;
+  staging: boolean;
+  maintenanceMessage: string;
+  showWhatsNew: boolean;
+  notes: string[];
 }) {
   const links = navFor(user.role);
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen flex-col">
+      <a className="sr-only focus:not-sr-only focus:absolute focus:p-2" href="#main">Skip to content</a>
+      <div className="flex min-h-screen">
       <aside className="hidden w-60 shrink-0 border-r bg-card p-4 md:block">
         <p className="mb-4 text-sm font-semibold">KPI Training</p>
         <NavLinks links={links} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
+        <ReleaseChrome
+          version={version}
+          staging={staging}
+          maintenanceMessage={maintenanceMessage}
+          showWhatsNew={showWhatsNew}
+          notes={notes}
+        />
         <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
           <div className="flex items-center gap-2">
             <MobileNav links={links} />
@@ -97,7 +117,9 @@ export function AppShell({
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main id="main" className="flex-1 p-4 md:p-6">{children}</main>
+        <VersionFooter version={version} />
+      </div>
       </div>
     </div>
   );

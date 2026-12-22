@@ -17,6 +17,7 @@ import {
   shuffleWithSeed,
   startDecision,
   statusAfterGrade,
+  safeSubmissionName,
   validateSubmissionFile,
   type GradedQuestion,
 } from "@/server/lib/trainingRules";
@@ -214,12 +215,13 @@ async function submitFile(
   let fileKey: string | null = null;
   let fileName: string | null = null;
   if (input.file) {
-    const check = validateSubmissionFile(input.file.name, input.file.bytes.length);
+    const check = validateSubmissionFile(input.file.name, input.file.bytes.length, input.file.type);
     if (!check.ok) {
       throw new AppError("VALIDATION_ERROR", check.message);
     }
-    fileKey = `submissions/${attempt.id}/${input.file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-    fileName = input.file.name;
+    const safeName = safeSubmissionName(input.file.name);
+    fileKey = `submissions/${attempt.id}/${safeName}`;
+    fileName = safeName;
     await createStorage().put(fileKey, input.file.bytes, input.file.type || "application/octet-stream");
   }
   await prisma.assessmentAttempt.update({

@@ -14,6 +14,8 @@ export type SettingValues = {
   welcomeEmailsPerMinute: number;
   syncMassDeactivationPct: number;
   reminderDays: number[];
+  maintenanceMessage: string;
+  featureFlags: Record<string, { enabled: boolean; adminsOnly?: boolean; departments?: string[] }>;
 };
 
 export const settingDefaults: SettingValues = {
@@ -26,6 +28,8 @@ export const settingDefaults: SettingValues = {
   welcomeEmailsPerMinute: 20,
   syncMassDeactivationPct: 25,
   reminderDays: [7, 1],
+  maintenanceMessage: "",
+  featureFlags: {},
 };
 
 export const settingKeys = [
@@ -38,6 +42,8 @@ export const settingKeys = [
   "welcomeEmailsPerMinute",
   "syncMassDeactivationPct",
   "reminderDays",
+  "maintenanceMessage",
+  "featureFlags",
 ] as const satisfies readonly (keyof SettingValues)[];
 
 export type SettingKey = (typeof settingKeys)[number];
@@ -114,4 +120,9 @@ export async function getWelcomeEmailsMode(): Promise<WelcomeEmailsMode> {
 export async function getReminderDays(): Promise<number[]> {
   const value = await readRaw("reminderDays");
   return isReminderDays(value) ? [...value] : [...settingDefaults.reminderDays];
+}
+
+export async function getMaintenanceMessage(): Promise<string> {
+  const value = await readRaw("maintenanceMessage");
+  return typeof value === "string" ? value : settingDefaults.maintenanceMessage;
 }
