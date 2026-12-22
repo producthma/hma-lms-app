@@ -5,6 +5,7 @@ import { AppError } from "@/server/lib/errors";
 import { getOverloadWarnAt } from "@/server/lib/settings";
 import { prisma } from "@/server/lib/db";
 import { canViewUser } from "@/server/policies/access";
+import { notify } from "@/server/services/notification.service";
 import {
   endOfZonedDay,
   isActiveAssignment,
@@ -122,7 +123,15 @@ export async function assignTraining(
       after: { userId: input.userId, courseId: input.courseId },
     },
   });
-  await notify(input.userId, "ASSIGNMENT_CREATED", "Training assigned", `${course.title} was assigned to you.`, `/training/${created.id}`, `ASSIGNMENT_CREATED:${created.id}`);
+  await notify({
+    userId: input.userId,
+    type: "ASSIGNMENT_CREATED",
+    title: "Training assigned",
+    body: `${course.title} was assigned to you.`,
+    link: `/training/${created.id}`,
+    dedupeKey: `ASSIGNMENT_CREATED:${created.id}`,
+    mandatory: created.mandatory,
+  });
   return { id: created.id };
 }
 
@@ -146,7 +155,14 @@ export async function updateAssignment(actor: Actor, id: string, input: { deadli
       after: { deadline: updated.deadline, mandatory: updated.mandatory },
     },
   });
-  await notify(row.userId, "ASSIGNMENT_UPDATED", "Training updated", "A deadline or requirement changed.", `/training/${row.id}`, `ASSIGNMENT_UPDATED:${row.id}:${updated.updatedAt.toISOString()}`);
+  await notify({
+    userId: row.userId,
+    type: "ASSIGNMENT_UPDATED",
+    title: "Training updated",
+    body: "A deadline or requirement changed.",
+    link: `/training/${row.id}`,
+    dedupeKey: `ASSIGNMENT_UPDATED:${row.id}:${updated.deadline?.toISOString() ?? "none"}:${updated.mandatory}`,
+  });
   return { id: updated.id };
 }
 
@@ -168,7 +184,14 @@ export async function removeAssignment(actor: Actor, id: string, reason: string)
       reason: reason.trim(),
     },
   });
-  await notify(row.userId, "ASSIGNMENT_REMOVED", "Training removed", "Your manager removed this training.", "/training", `ASSIGNMENT_REMOVED:${row.id}`);
+  await notify({
+    userId: row.userId,
+    type: "ASSIGNMENT_REMOVED",
+    title: "Training removed",
+    body: "Your manager removed this training.",
+    link: "/training",
+    dedupeKey: `ASSIGNMENT_REMOVED:${row.id}`,
+  });
   return { id: row.id, status: "REMOVED" as const };
 }
 
@@ -304,6 +327,3 @@ function parseDeadline(value: string): Date {
   return parsed;
 }
 
-async function notify(userId: string, type: "ASSIGNMENT_CREATED" | "ASSIGNMENT_UPDATED" | "ASSIGNMENT_REMOVED", title: string, body: string, link: string, dedupeKey: string) {
-  await prisma.notification.create({ data: { userId, type, title, body, link, dedupeKey } }).catch(() => undefined);
-}

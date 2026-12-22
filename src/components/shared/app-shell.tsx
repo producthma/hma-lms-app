@@ -209,7 +209,7 @@ function ProfileDialog({
               checked={emailNotifications}
               onChange={(event) => setEmailNotifications(event.target.checked)}
             />
-            Email notifications
+            Email me about scores, deadline changes, reminders, and results
           </label>
           {message ? <p role="status">{message}</p> : null}
           <Button type="submit">Save</Button>

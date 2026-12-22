@@ -5,6 +5,7 @@ import { prisma } from "@/server/lib/db";
 
 import { runAutoAssign, type AutoAssignResult } from "@/server/services/autoAssign.service";
 import { recomputeImpact } from "@/server/services/impact.service";
+import { deliverEmail, notify } from "@/server/services/notification.service";
 
 import { planKpiSync, scoreNotifications, type KpiSyncPlan } from "./planKpiSync";
 import type { SheetTabs } from "./types";
@@ -117,7 +118,7 @@ export async function applyKpiSync(input: {
   }
 
   const written: typeof plan.scores = [];
-  const autoAssign: AutoAssignResult = { created: 0, skipped: [] };
+  const autoAssign: AutoAssignResult = { created: 0, skipped: [], emails: [] };
   for (const score of plan.scores) {
     const kpiId = score.kpiId ?? kpiIds.get(score.kpiKey);
     const departmentId = departmentIds.get(score.departmentName.toLowerCase());
@@ -176,19 +177,20 @@ export async function applyKpiSync(input: {
     });
     autoAssign.created += saved.assigned.created;
     autoAssign.skipped.push(...saved.assigned.skipped);
+    for (const email of saved.assigned.emails) {
+      await deliverEmail(email.id, email.mandatory);
+    }
     written.push(score);
   }
   plan.autoAssign = autoAssign;
 
   for (const notice of scoreNotifications(written)) {
-    await prisma.notification.create({
-      data: {
-        userId: notice.userId,
-        type: "KPI_SCORE_RECORDED",
-        title: "KPI results recorded",
-        body: `${notice.count} KPI result${notice.count === 1 ? " was" : "s were"} recorded.`,
-        dedupeKey: `KPI_SCORE_RECORDED:${input.syncRunId}:${notice.userId}`,
-      },
+    await notify({
+      userId: notice.userId,
+      type: "KPI_SCORE_RECORDED",
+      title: "KPI results recorded",
+      body: `${notice.count} KPI result${notice.count === 1 ? " was" : "s were"} recorded.`,
+      dedupeKey: `KPI_SCORE_RECORDED:${input.syncRunId}:${notice.userId}`,
     });
   }
 

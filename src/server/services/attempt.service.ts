@@ -7,6 +7,7 @@ import { getPassPct } from "@/server/lib/settings";
 import { createStorage } from "@/server/lib/storage";
 import { contentProgress } from "@/server/lib/courseRules";
 import { createImpactOnCompletion } from "@/server/services/impact.service";
+import { notify } from "@/server/services/notification.service";
 import {
   attemptExpired,
   bestScore,
@@ -191,16 +192,14 @@ export async function gradeSubmission(actor: Actor, attemptId: string, scorePct:
       },
     });
   });
-  await prisma.notification.create({
-    data: {
-      userId: attempt.assignment.userId,
-      type: "ASSESSMENT_RESULT",
-      title: passed ? "Assessment passed" : "Assessment result",
-      body: `${attempt.assignment.course.title}: ${scorePct}%`,
-      link: `/assessments/${attempt.id}`,
-      dedupeKey: `ASSESSMENT_RESULT:${attempt.id}`,
-    },
-  }).catch(() => undefined);
+  await notify({
+    userId: attempt.assignment.userId,
+    type: "ASSESSMENT_RESULT",
+    title: passed ? "Assessment passed" : "Assessment result",
+    body: `${attempt.assignment.course.title}: ${scorePct}%`,
+    link: `/assessments/${attempt.id}`,
+    dedupeKey: `ASSESSMENT_RESULT:${attempt.id}`,
+  });
   return { id: attempt.id, scorePct, passed };
 }
 
@@ -239,16 +238,14 @@ async function submitFile(
     ? [managerId]
     : (await prisma.user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } })).map((user) => user.id);
   for (const userId of reviewers) {
-    await prisma.notification.create({
-      data: {
-        userId,
-        type: "SUBMISSION_PENDING_REVIEW",
-        title: "Submission to review",
-        body: `${attempt.assignment.user.name} submitted ${attempt.assignment.course.title}.`,
-        link: `/manager/reviews/${attempt.id}`,
-        dedupeKey: `SUBMISSION_PENDING_REVIEW:${attempt.id}:${userId}`,
-      },
-    }).catch(() => undefined);
+    await notify({
+      userId,
+      type: "SUBMISSION_PENDING_REVIEW",
+      title: "Submission to review",
+      body: `${attempt.assignment.user.name} submitted ${attempt.assignment.course.title}.`,
+      link: `/manager/reviews/${attempt.id}`,
+      dedupeKey: `SUBMISSION_PENDING_REVIEW:${attempt.id}:${userId}`,
+    });
   }
   return resultView({ id: attempt.assignment.userId, role: "EMPLOYEE", departmentId: null }, attempt.id);
 }
@@ -287,19 +284,28 @@ async function gradeQuizAttempt(attemptId: string, answers: Record<string, strin
     });
     await applyGrade(tx, attempt.assignmentId, graded.passed, graded.scorePct, next);
   });
+  await notify({
+    userId: attempt.assignment.userId,
+    type: "ASSESSMENT_RESULT",
+    title: graded.passed ? "Assessment passed" : "Assessment result",
+    body: `${attempt.assignment.course.title}: ${graded.scorePct}%`,
+    link: `/assessments/${attempt.id}`,
+    dedupeKey: `ASSESSMENT_RESULT:${attempt.id}`,
+  });
   if (next === "FAILED") {
     const managerId = attempt.assignment.user.managerId;
-    if (managerId) {
-      await prisma.notification.create({
-        data: {
-          userId: managerId,
-          type: "TRAINING_FAILED",
-          title: "Training failed",
-          body: `${attempt.assignment.user.name} has no attempts left for ${attempt.assignment.course.title}.`,
-          link: "/manager/assignments",
-          dedupeKey: `TRAINING_FAILED:${attempt.assignmentId}`,
-        },
-      }).catch(() => undefined);
+    const recipients = managerId
+      ? [managerId]
+      : (await prisma.user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } })).map((user) => user.id);
+    for (const userId of recipients) {
+      await notify({
+        userId,
+        type: "TRAINING_FAILED",
+        title: "Training failed",
+        body: `${attempt.assignment.user.name} has no attempts left for ${attempt.assignment.course.title}.`,
+        link: "/manager/assignments",
+        dedupeKey: `TRAINING_FAILED:${attempt.assignmentId}:${userId}`,
+      });
     }
   }
   void expired;

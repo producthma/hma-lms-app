@@ -6,6 +6,7 @@ import { planAutoAssign, type AutoAssignSkip } from "@/server/lib/autoAssignRule
 export type AutoAssignResult = {
   created: number;
   skipped: Array<AutoAssignSkip & { scoreId: string }>;
+  emails: Array<{ id: string; mandatory: boolean }>;
 };
 
 export async function runAutoAssign(
@@ -18,7 +19,7 @@ export async function runAutoAssign(
     include: { kpi: true, user: { select: { id: true, name: true, status: true, managerId: true } } },
   });
   if (!written) {
-    return { created: 0, skipped: [] };
+    return { created: 0, skipped: [], emails: [] };
   }
   const latest = await tx.kpiScore.findFirst({
     where: { kpiId: written.kpiId, userId: written.userId },
@@ -56,10 +57,11 @@ export async function runAutoAssign(
     now: input.now,
   });
   if (!latest || plan.assignCourseIds.length === 0) {
-    return { created: 0, skipped: plan.skipped.map((item) => ({ ...item, scoreId: latest?.id ?? scoreId })) };
+    return { created: 0, skipped: plan.skipped.map((item) => ({ ...item, scoreId: latest?.id ?? scoreId })), emails: [] };
   }
   const deadline = deadlineAfter(input.now, written.kpi.ruleDeadlineDays);
   let created = 0;
+  const emails: Array<{ id: string; mandatory: boolean }> = [];
   for (const courseId of plan.assignCourseIds) {
     try {
       await tx.assignment.create({
@@ -84,21 +86,27 @@ export async function runAutoAssign(
   }
   if (created > 0) {
     const courseWord = created === 1 ? "training" : "trainings";
-    await createNotice(tx, {
+    const employeeNotice = await createNotice(tx, {
       userId: written.userId,
       title: "Training assigned",
       body: `${created} ${courseWord} assigned for ${written.kpi.name}.`,
       link: "/training",
       dedupeKey: `ASSIGNMENT_CREATED:${latest.id}`,
     });
+    if (employeeNotice) {
+      emails.push({ id: employeeNotice, mandatory: written.kpi.ruleMandatory });
+    }
     if (written.user.managerId) {
-      await createNotice(tx, {
+      const managerNotice = await createNotice(tx, {
         userId: written.user.managerId,
         title: "Training auto-assigned",
         body: `${created} ${courseWord} auto-assigned to ${written.user.name} for KPI ${written.kpi.name}.`,
         link: "/manager/assignments",
         dedupeKey: `ASSIGNMENT_CREATED_MANAGER:${latest.id}`,
       });
+      if (managerNotice) {
+        emails.push({ id: managerNotice, mandatory: true });
+      }
     }
     await tx.auditLog.create({
       data: {
@@ -109,7 +117,7 @@ export async function runAutoAssign(
       },
     });
   }
-  return { created, skipped: plan.skipped.map((item) => ({ ...item, scoreId: latest.id })) };
+  return { created, skipped: plan.skipped.map((item) => ({ ...item, scoreId: latest.id })), emails };
 }
 
 function snap(score: { id: string; cycleKey: string; achievementPct: { toString(): string }; thresholdAtTime: number; status: "ON_TRACK" | "AT_RISK" | "CRITICAL" }) {
@@ -137,10 +145,12 @@ async function createNotice(
   data: { userId: string; title: string; body: string; link: string; dedupeKey: string },
 ) {
   try {
-    await tx.notification.create({ data: { ...data, type: "ASSIGNMENT_CREATED" } });
+    const row = await tx.notification.create({ data: { ...data, type: "ASSIGNMENT_CREATED" } });
+    return row.id;
   } catch (error) {
     if (!isUniqueConflict(error)) {
       throw error;
     }
+    return null;
   }
 }
