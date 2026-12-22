@@ -98,6 +98,7 @@ export default async function ReportsPage({
         <a className="underline" href={`/api/reports/${type}?format=xlsx${exportQuery ? `&${exportQuery}` : ""}`}>Download Excel</a>
       </p>
       <Table>
+        <caption className="sr-only">Report preview</caption>
         <TableHeader>
           <TableRow>
             {report.headers.map((header) => (

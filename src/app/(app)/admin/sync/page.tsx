@@ -59,6 +59,7 @@ export default async function SyncPage() {
             <p className="text-sm text-muted-foreground">No issues in the latest run.</p>
           ) : (
             <Table>
+              <caption className="sr-only">Sync issues</caption>
               <TableHeader>
                 <TableRow>
                   <TableHead>Tab</TableHead>

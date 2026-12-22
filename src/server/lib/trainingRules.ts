@@ -120,15 +120,35 @@ export function resetAttemptAllowance(maxAttempts: number, attemptsBonus: number
   return { attemptsBonus: attemptsBonus + maxAttempts, status: "IN_PROGRESS" };
 }
 
-export function validateSubmissionFile(fileName: string, size: number): { ok: true } | { ok: false; message: string } {
+const ALLOWED_SUBMISSION_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "image/png",
+  "image/jpeg",
+  "application/zip",
+  "application/x-zip-compressed",
+  "application/octet-stream",
+  "",
+];
+
+export function validateSubmissionFile(fileName: string, size: number, contentType = ""): { ok: true } | { ok: false; message: string } {
   const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
   if (!ALLOWED_SUBMISSION_EXTENSIONS.includes(extension as (typeof ALLOWED_SUBMISSION_EXTENSIONS)[number])) {
     return { ok: false, message: "Upload a pdf, doc, docx, png, jpg, or zip file." };
+  }
+  if (contentType && !ALLOWED_SUBMISSION_TYPES.includes(contentType)) {
+    return { ok: false, message: "That file type is not allowed." };
   }
   if (size > MAX_SUBMISSION_BYTES) {
     return { ok: false, message: "The file must be 20 MB or smaller." };
   }
   return { ok: true };
+}
+
+export function safeSubmissionName(fileName: string): string {
+  const base = fileName.split(/[/\\]/).pop() ?? "upload";
+  return base.replace(/[^a-zA-Z0-9._-]/g, "_") || "upload";
 }
 
 export function canReadSubmission(actor: { id: string; role: "EMPLOYEE" | "MANAGER" | "ADMIN" }, owner: { id: string; managerId: string | null }): boolean {

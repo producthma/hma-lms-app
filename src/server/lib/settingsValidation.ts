@@ -22,6 +22,12 @@ export function validateSetting(key: string, value: unknown): { ok: true; key: S
   if (key === "reminderDays" && (!Array.isArray(value) || value.some((item) => !isInt(item) || item < 1))) {
     return { ok: false, message: "Reminder days must be positive whole numbers" };
   }
+  if (key === "maintenanceMessage" && typeof value !== "string") {
+    return { ok: false, message: "Maintenance message must be text" };
+  }
+  if (key === "featureFlags" && (!value || typeof value !== "object" || Array.isArray(value))) {
+    return { ok: false, message: "Feature flags must be an object" };
+  }
   return { ok: true, key: key as SettingKey, value };
 }
 
