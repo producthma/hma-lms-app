@@ -2,6 +2,7 @@ import type { AssignmentStatus, Prisma } from "@prisma/client";
 
 import type { Actor } from "@/server/auth/actor";
 import { AppError } from "@/server/lib/errors";
+import { getOverloadWarnAt } from "@/server/lib/settings";
 import { prisma } from "@/server/lib/db";
 import { canViewUser } from "@/server/policies/access";
 import {
@@ -44,6 +45,29 @@ export async function listAssignments(
   return rows
     .map((row) => toAssignment(row, history.filter((item) => item.userId === row.userId), now))
     .filter((row) => (filters.overdue ? row.isOverdue : true));
+}
+
+export async function overloadWarnings(actor: Actor) {
+  if (actor.role === "EMPLOYEE") {
+    throw new AppError("FORBIDDEN", "Managers and admins can view overload warnings");
+  }
+  const warnAt = await getOverloadWarnAt();
+  const users = await prisma.user.findMany({
+    where: actor.role === "ADMIN" ? { status: "ACTIVE" } : { managerId: actor.id, status: "ACTIVE" },
+    select: { id: true, name: true },
+  });
+  const counts = await prisma.assignment.groupBy({
+    by: ["userId"],
+    where: { userId: { in: users.map((user) => user.id) }, status: { in: activeStatuses } },
+    _count: { _all: true },
+  });
+  return counts.flatMap((row) => {
+    if (row._count._all <= warnAt) {
+      return [];
+    }
+    const user = users.find((item) => item.id === row.userId);
+    return user ? [{ user, activeCount: row._count._all, warnAt }] : [];
+  });
 }
 
 export async function getAssignment(actor: Actor, id: string, now = new Date()) {

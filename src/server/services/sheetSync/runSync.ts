@@ -71,15 +71,15 @@ export async function runSync(input: {
           writeScores: false,
         });
     const coursePlan = plan.aborted ? null : await applyCourseSync({ tabs });
-    if (!plan.aborted) {
-      await applyKpiSync({
-        tabs,
-        syncRunId: run.id,
-        actorId: input.actorId ?? null,
-        now,
-        writeDefinitions: false,
-      });
-    }
+    const scorePlan = plan.aborted
+      ? null
+      : await applyKpiSync({
+          tabs,
+          syncRunId: run.id,
+          actorId: input.actorId ?? null,
+          now,
+          writeDefinitions: false,
+        });
     const issues = [...plan.issues, ...(kpiPlan?.issues ?? []), ...(coursePlan?.issues ?? [])];
     const attention = [...(kpiPlan?.issues ?? []), ...(coursePlan?.issues ?? [])].some((issue) => issue.severity === "ERROR");
     const finished = await prisma.syncRun.update({
@@ -91,6 +91,7 @@ export async function runSync(input: {
           ...plan.summary,
           ...(kpiPlan?.summary ?? {}),
           ...(coursePlan?.summary ?? {}),
+          autoAssign: scorePlan?.autoAssign ?? { created: 0, skipped: [] },
           missingFromSheet: plan.missingFromSheet,
         },
       },

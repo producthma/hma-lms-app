@@ -79,6 +79,7 @@ export type KpiSyncPlan = {
   exclusions: { kpiKey: string; userEmail: string; reason: string | null }[];
   scores: PlannedScore[];
   summary: { KPIs: TabCounts; Actuals: TabCounts; KpiExclusions: TabCounts };
+  autoAssign?: { created: number; skipped: { scoreId: string; courseId: string | null; reason: string }[] };
 };
 
 type TabCounts = { created: number; updated: number; unchanged: number; deactivated: number; errors: number };

@@ -6,6 +6,7 @@ import { prisma } from "@/server/lib/db";
 import { getPassPct } from "@/server/lib/settings";
 import { createStorage } from "@/server/lib/storage";
 import { contentProgress } from "@/server/lib/courseRules";
+import { createImpactOnCompletion } from "@/server/services/impact.service";
 import {
   attemptExpired,
   bestScore,
@@ -325,6 +326,9 @@ async function applyGrade(tx: Prisma.TransactionClient, assignmentId: string, pa
       bestScorePct: new Prisma.Decimal(bestScore([...scores, scorePct]) ?? scorePct),
     },
   });
+  if (next === "COMPLETED") {
+    await createImpactOnCompletion(tx, assignmentId);
+  }
 }
 
 async function presentAttempt(actor: Actor, attemptId: string) {

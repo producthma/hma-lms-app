@@ -26,7 +26,7 @@ export default async function TrainingPlayerPage({
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold">{player.course.title}</h1>
       <p className="text-sm text-muted-foreground">
-        {player.status}
+        {player.status} · {player.source}{player.kpi ? ` · ${player.kpi.name}` : ""}
         {player.deadline ? ` · Due ${player.deadline.toISOString().slice(0, 10)}` : ""}
         {player.isOverdue ? " · Overdue" : ""}. Progress {player.progress.viewed} of {player.progress.total} ({player.progress.progressPct}%).
       </p>
