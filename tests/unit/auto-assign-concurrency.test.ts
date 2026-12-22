@@ -1,26 +1,20 @@
-import { readFileSync } from "node:fs";
-
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-function testDatabaseUrl(): string {
-  const text = readFileSync(".env", "utf8");
-  const line = text.split("\n").find((item) => item.startsWith("DATABASE_URL="));
-  if (!line) {
-    throw new Error("DATABASE_URL is required to reach the local test database");
-  }
-  const url = new URL(line.slice("DATABASE_URL=".length));
-  if (url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
-    throw new Error("Concurrency test refuses a non-local database");
-  }
-  url.pathname = "/kpi_training_test";
-  return url.toString();
+const testUrl = process.env.DATABASE_URL_TEST?.trim() ?? "";
+
+if (testUrl && process.env.DATABASE_URL && testUrl === process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL_TEST must not be the same as DATABASE_URL");
 }
 
-const prisma = new PrismaClient({ datasources: { db: { url: testDatabaseUrl() } } });
-const stamp = `conc-${Date.now()}`;
-
 describe("auto-assignment concurrency", () => {
+  if (!testUrl) {
+    it.skip("DATABASE_URL_TEST is not set, so the concurrency test is skipped", () => {});
+    return;
+  }
+
+  const prisma = new PrismaClient({ datasources: { db: { url: testUrl } } });
+  const stamp = `conc-${Date.now()}`;
   let userId = "";
   let courseId = "";
   let scoreId = "";
