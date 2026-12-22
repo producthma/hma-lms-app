@@ -5,6 +5,7 @@ import { handle, ok } from "@/server/lib/response";
 import { assertAdmin } from "@/server/policies/access";
 import { runAutoAssign } from "@/server/services/autoAssign.service";
 import { recomputeImpact } from "@/server/services/impact.service";
+import { deliverEmail } from "@/server/services/notification.service";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -21,5 +22,8 @@ export const POST = handle<Context>(async (_request, context) => {
     await recomputeImpact(tx, score.userId, score.kpiId);
     return assigned;
   });
+  for (const email of result.emails) {
+    await deliverEmail(email.id, email.mandatory);
+  }
   return ok(result);
 });

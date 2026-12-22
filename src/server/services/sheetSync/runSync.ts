@@ -1,11 +1,13 @@
 import type { Prisma, SyncTrigger } from "@prisma/client";
 
 import { AppError } from "@/server/lib/errors";
-import { mailer } from "@/server/lib/mailer";
 import { prisma } from "@/server/lib/db";
 import { getSyncMassDeactivationPct } from "@/server/lib/settings";
 
 import { applyCourseSync } from "./applyCourseSync";
+import { issueFingerprint } from "@/server/lib/notificationRules";
+import { deliverEmail, notify } from "@/server/services/notification.service";
+
 import { applyKpiSync } from "./applyKpiSync";
 import { GoogleSheetReader } from "./googleSheetReader";
 import { planOrgSync } from "./planOrgSync";
@@ -59,7 +61,10 @@ export async function runSync(input: {
       massDeactivationPct: await getSyncMassDeactivationPct(),
     });
     if (!plan.aborted) {
-      await applyPlan(plan, run.id, input.actorId ?? null, now);
+      const pending = await applyPlan(plan, run.id, input.actorId ?? null, now);
+      for (const id of pending) {
+        await deliverEmail(id);
+      }
     }
     const kpiPlan = plan.aborted
       ? null
@@ -101,7 +106,7 @@ export async function runSync(input: {
         data: issues.map((item) => ({ ...item, syncRunId: run.id })),
       });
     }
-    await notifyAdmins(plan, run.id);
+    await notifyAdmins(finished.status, issues, run.id);
     return finished;
   } catch (error) {
     await prisma.syncRun.update({
@@ -153,6 +158,7 @@ async function loadUsers(): Promise<DbUser[]> {
 }
 
 async function applyPlan(plan: OrgSyncPlan, syncRunId: string, actorId: string | null, now: Date) {
+  const pending: string[] = [];
   await prisma.$transaction(async (tx) => {
     const departmentIds = new Map<string, string>();
     if (plan.applyDepartments) {
@@ -229,15 +235,16 @@ async function applyPlan(plan: OrgSyncPlan, syncRunId: string, actorId: string |
             data: { status: "CANCELLED" },
           });
           if (existing.managerId) {
-            await tx.notification.create({
-              data: {
-                userId: existing.managerId,
-                type: "GENERIC",
-                title: "Employee deactivated",
-                body: `${user.name} was set inactive by the sheet sync.`,
-                dedupeKey: `USER_DEACTIVATED:${saved.id}:${syncRunId}`,
-              },
-            });
+            const noticeId = await notify({
+              userId: existing.managerId,
+              type: "GENERIC",
+              title: "Employee deactivated",
+              body: `${user.name} was set inactive by the sheet sync.`,
+              dedupeKey: `USER_DEACTIVATED:${saved.id}:${syncRunId}`,
+            }, tx);
+            if (noticeId) {
+              pending.push(noticeId);
+            }
           }
         }
         if (existing && existing.role !== user.role) {
@@ -246,15 +253,16 @@ async function applyPlan(plan: OrgSyncPlan, syncRunId: string, actorId: string |
             select: { id: true },
           });
           for (const admin of admins) {
-            await tx.notification.create({
-              data: {
-                userId: admin.id,
-                type: "ROLE_CHANGED_ALERT",
-                title: "Role changed",
-                body: `${user.email} is now ${user.role}.`,
-                dedupeKey: `ROLE_CHANGED:${saved.id}:${user.role}:${syncRunId}:${admin.id}`,
-              },
-            });
+            const noticeId = await notify({
+              userId: admin.id,
+              type: "ROLE_CHANGED_ALERT",
+              title: "Role changed",
+              body: `${user.email} is now ${user.role}.`,
+              dedupeKey: `ROLE_CHANGED:${saved.id}:${user.role}:${syncRunId}:${admin.id}`,
+            }, tx);
+            if (noticeId) {
+              pending.push(noticeId);
+            }
           }
         }
       }
@@ -285,6 +293,7 @@ async function applyPlan(plan: OrgSyncPlan, syncRunId: string, actorId: string |
       }
     }
   });
+  return pending;
 }
 
 async function writeUserAudits(
@@ -330,62 +339,36 @@ async function writeUserAudits(
   }
 }
 
-async function notifyAdmins(plan: OrgSyncPlan, syncRunId: string) {
-  if (plan.status === "SUCCESS") {
+async function notifyAdmins(status: string, issues: { code: string; tab: string; rowKey: string | null; message: string }[], syncRunId: string) {
+  const previous = await prisma.syncRun.findFirst({
+    where: { id: { not: syncRunId }, status: { not: "RUNNING" } },
+    orderBy: { startedAt: "desc" },
+    include: { issues: { select: { code: true, tab: true, rowKey: true, message: true } } },
+  });
+  const fingerprint = issueFingerprint(issues);
+  const previousFingerprint = previous ? issueFingerprint(previous.issues) : "";
+  const newIssues = issues.length > 0 && fingerprint !== previousFingerprint;
+  if (status !== "FAILED" && !newIssues) {
     return;
   }
   const admins = await prisma.user.findMany({
     where: { role: "ADMIN", status: "ACTIVE" },
-    select: { id: true, email: true },
+    select: { id: true },
   });
   for (const admin of admins) {
-    const row = await prisma.notification.create({
-      data: {
-        userId: admin.id,
-        type: "SYNC_FAILED",
-        title: plan.status === "FAILED" ? "Sync failed" : "Sync needs attention",
-        body: `The organisation sync finished ${plan.status}.`,
-        link: "/admin/sync",
-        dedupeKey: `SYNC_STATUS:${syncRunId}:${admin.id}`,
-      },
+    await notify({
+      userId: admin.id,
+      type: "SYNC_FAILED",
+      title: status === "FAILED" ? "Sync failed" : "Sync has new issues",
+      body: status === "FAILED" ? "The sheet sync failed." : `${issues.length} sync issue${issues.length === 1 ? "" : "s"} need attention.`,
+      link: "/admin/sync",
+      dedupeKey: `SYNC_STATUS:${syncRunId}:${admin.id}`,
     });
-    try {
-      await mailer.send({
-        to: admin.email,
-        subject: row.title,
-        text: row.body,
-        html: `<p>${row.body}</p>`,
-      });
-      await prisma.notification.update({
-        where: { id: row.id },
-        data: { emailSentAt: new Date() },
-      });
-    } catch (error) {
-      await prisma.notification.update({
-        where: { id: row.id },
-        data: { emailError: error instanceof Error ? error.message : "Email failed" },
-      });
-    }
   }
 }
 
 async function notifyFailure(syncRunId: string) {
-  await notifyAdmins(
-    {
-      status: "FAILED",
-      aborted: true,
-      applyDepartments: false,
-      applyUsers: false,
-      issues: [],
-      departmentsToUpsert: [],
-      heads: [],
-      usersToUpsert: [],
-      deactivateUserIds: [],
-      missingFromSheet: [],
-      summary: {},
-    },
-    syncRunId,
-  );
+  await notifyAdmins("FAILED", [], syncRunId);
 }
 
 export function syncIsStale(lastSyncedAt: Date | null, intervalMinutes: number, now = new Date()): boolean {
