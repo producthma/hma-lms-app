@@ -5,7 +5,7 @@ import { prisma } from "@/server/lib/db";
 import { planCourseSync, type CourseSyncPlan } from "./planCourseSync";
 import type { SheetTabs } from "./types";
 
-export async function applyCourseSync(input: { tabs: SheetTabs }): Promise<CourseSyncPlan> {
+export async function applyCourseSync(input: { tabs: SheetTabs; actorId?: string | null }): Promise<CourseSyncPlan> {
   const [courses, content, questions, links, kpis] = await Promise.all([
     prisma.course.findMany({ include: { assessment: true } }),
     prisma.courseContent.findMany({ include: { course: { select: { courseCode: true } } } }),
@@ -88,6 +88,19 @@ export async function applyCourseSync(input: { tabs: SheetTabs }): Promise<Cours
             },
           });
       courseIds.set(course.courseCode.toLowerCase(), saved.id);
+      const previous = courses.find((item) => item.id === course.existingId);
+      if (course.status === "PUBLISHED" && previous?.status !== "PUBLISHED") {
+        await prisma.auditLog.create({
+          data: {
+            actorId: input.actorId ?? null,
+            action: "COURSE_PUBLISHED_BY_SYNC",
+            entityType: "Course",
+            entityId: saved.id,
+            before: previous ? { status: previous.status } : undefined,
+            after: { courseCode: course.courseCode, status: "PUBLISHED" },
+          },
+        });
+      }
       if (course.assessmentType && (course.changed || !course.existingId)) {
         await prisma.assessment.upsert({
           where: { courseId: saved.id },

@@ -92,9 +92,37 @@ export async function applyKpiSync(input: {
       ruleMandatory: kpi.mandatory,
       weight: kpi.weight === null ? null : new Prisma.Decimal(kpi.weight),
     };
+    const previous = kpi.existingId ? kpis.find((item) => item.id === kpi.existingId) : null;
     const saved = kpi.existingId
       ? await prisma.kpi.update({ where: { id: kpi.existingId }, data })
       : await prisma.kpi.create({ data: { ...data, departmentId } });
+    const changed = !previous
+      || previous.name !== kpi.name
+      || previous.description !== kpi.description
+      || previous.unit !== kpi.unit
+      || previous.direction !== kpi.direction
+      || previous.frequency !== kpi.frequency
+      || Number(previous.target) !== kpi.target
+      || previous.thresholdPct !== kpi.thresholdPct
+      || previous.status !== kpi.status
+      || previous.ruleConsecutiveCycles !== kpi.consecutiveCycles
+      || previous.ruleDeadlineDays !== kpi.deadlineDays
+      || previous.ruleMandatory !== kpi.mandatory
+      || (previous.weight == null ? null : Number(previous.weight)) !== kpi.weight;
+    if (changed) {
+      await prisma.auditLog.create({
+        data: {
+          actorId: input.actorId,
+          action: kpi.existingId ? "KPI_UPDATED_BY_SYNC" : "KPI_CREATED_BY_SYNC",
+          entityType: "Kpi",
+          entityId: saved.id,
+          before: previous
+            ? { name: previous.name, target: Number(previous.target), status: previous.status }
+            : undefined,
+          after: { name: kpi.name, target: kpi.target, status: kpi.status },
+        },
+      });
+    }
     kpiIds.set(`${kpi.departmentName.toLowerCase()}::${kpi.name.toLowerCase()}`, saved.id);
   }
 
