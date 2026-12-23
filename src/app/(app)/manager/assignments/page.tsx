@@ -1,14 +1,9 @@
 import { redirect } from "next/navigation";
 
-import { AssignmentActions } from "@/components/training/assignment-actions";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { PageHeader } from "@/components/shared/page-header";
+import { AssignTrainingDialog } from "@/components/training/assign-training-dialog";
+import { AssignmentsBrowser } from "@/components/training/assignments-browser";
+import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { prisma } from "@/server/lib/db";
 import { listAssignments, assignTraining, overloadWarnings } from "@/server/services/assignment.service";
@@ -25,6 +20,7 @@ export default async function ManagerAssignmentsPage({
     redirect("/login");
   }
   const params = await searchParams;
+  const view = parseListView(text(params.view)) ?? "table";
   const rows = await listAssignments(actor, {
     status: text(params.status) as "ASSIGNED" | undefined || undefined,
     source: text(params.source) as "MANAGER" | undefined || undefined,
@@ -40,8 +36,11 @@ export default async function ManagerAssignmentsPage({
     }),
   ]);
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Assignments</h1>
+    <section className={uiTokens.page}>
+      <PageHeader
+        title="Assignments"
+        actions={<AssignTrainingDialog action={assign} people={people} courses={courses} />}
+      />
       {warnings.length > 0 ? (
         <ul className="text-sm">
           {warnings.map((warning) => (
@@ -49,66 +48,55 @@ export default async function ManagerAssignmentsPage({
           ))}
         </ul>
       ) : null}
-      <form className="flex flex-wrap gap-2" action={assign}>
-        <select className="rounded border px-2 py-1" name="userId" required aria-label="Employee">
-          {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-        </select>
-        <select className="rounded border px-2 py-1" name="courseId" required aria-label="Course">
-          {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
-        </select>
-        <input className="rounded border px-2 py-1" name="deadline" type="date" aria-label="Deadline" />
-        <button className="rounded border px-3 py-1" type="submit">Assign training</button>
-      </form>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Employee</TableHead>
-            <TableHead>Course</TableHead>
-            <TableHead>Source</TableHead>
-            <TableHead>KPI</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Progress</TableHead>
-            <TableHead>Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.id}>
-              <TableCell>{row.user.name}</TableCell>
-              <TableCell>
-                {row.course.title}
-                {row.previouslyCompletedAt ? <p className="text-xs text-muted-foreground">Previously completed on {row.previouslyCompletedAt.toISOString().slice(0, 10)}</p> : null}
-                {row.isOverdue ? <p className="text-xs">Overdue</p> : null}
-                {row.isLate ? <p className="text-xs">Completed late</p> : null}
-              </TableCell>
-              <TableCell>{row.source}</TableCell>
-              <TableCell>{row.kpi?.name ?? "—"}</TableCell>
-              <TableCell>{row.status}</TableCell>
-              <TableCell>{row.progressPct}%</TableCell>
-              <TableCell>
-                <AssignmentActions assignmentId={row.id} status={row.status} courses={courses} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <AssignmentsBrowser
+        view={view}
+        courses={courses}
+        rows={rows.map((row) => ({
+          id: row.id,
+          employeeId: row.user.id,
+          employeeName: row.user.name,
+          courseTitle: row.course.title,
+          source: row.source,
+          kpiId: row.kpi?.id ?? null,
+          kpiName: row.kpi?.name ?? null,
+          status: row.status,
+          progressPct: row.progressPct,
+          deadline: row.deadline ? row.deadline.toISOString().slice(0, 10) : null,
+          mandatory: row.mandatory,
+          isOverdue: row.isOverdue,
+          isLate: row.isLate,
+          previouslyCompletedAt: row.previouslyCompletedAt
+            ? row.previouslyCompletedAt.toISOString().slice(0, 10)
+            : null,
+        }))}
+      />
     </section>
   );
 }
 
-async function assign(formData: FormData) {
+async function assign(formData: FormData): Promise<{ error?: string }> {
   "use server";
   const { getCurrentActor: current } = await import("@/server/auth/currentUser");
+  const { AppError } = await import("@/server/lib/errors");
   const actor = await current();
   if (!actor) {
-    return;
+    return { error: "Sign in to assign training." };
   }
   const deadline = String(formData.get("deadline") || "");
-  await assignTraining(actor, {
-    userId: String(formData.get("userId")),
-    courseId: String(formData.get("courseId")),
-    deadline: deadline || null,
-  });
+  try {
+    await assignTraining(actor, {
+      userId: String(formData.get("userId")),
+      courseId: String(formData.get("courseId")),
+      deadline: deadline || null,
+      mandatory: formData.get("mandatory") === "on",
+    });
+    return {};
+  } catch (error) {
+    if (error instanceof AppError) {
+      return { error: error.message };
+    }
+    throw error;
+  }
 }
 
 function text(value: string | string[] | undefined): string {

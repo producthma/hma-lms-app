@@ -1,4 +1,4 @@
-/** Shared UI tokens. Trial screens and later pages should use these class strings. */
+/** Shared UI tokens. Pages should use these class strings. */
 
 export const uiTokens = {
   page: "space-y-4",
@@ -11,7 +11,10 @@ export const uiTokens = {
   control:
     "h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
   tableRow: "h-12",
-  tableCell: "h-12 px-3 align-middle",
+  tableCell: "h-12 px-3 align-middle tabular-nums",
+  link: "font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+  navLink:
+    "rounded-lg px-2 py-1.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
 } as const;
 
 export type ListView = "table" | "cards";

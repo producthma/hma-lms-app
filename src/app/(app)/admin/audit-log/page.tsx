@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
 
 import { AuditDiffTable } from "@/components/admin/audit-diff";
+import { NativeSelect } from "@/components/shared/native-select";
+import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listAuditLog } from "@/server/services/auditQuery.service";
 
@@ -41,6 +46,7 @@ export default async function AuditLogPage({
     redirect("/dashboard");
   }
   const raw = await searchParams;
+  const view = parseListView(first(raw.view)) ?? "table";
   const rows = await listAuditLog(actor, {
     action: first(raw.action) || undefined,
     entityType: first(raw.entityType) || undefined,
@@ -50,44 +56,44 @@ export default async function AuditLogPage({
   });
 
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
+    <section className={uiTokens.page}>
+      <PageHeader title="Audit log" />
       <form className="grid gap-3 md:grid-cols-3" method="get">
+        <input type="hidden" name="view" value={view} />
         <label className="text-sm">
           Action
-          <select className="mt-1 w-full rounded-md border px-2 py-1" name="action" defaultValue={first(raw.action)}>
+          <NativeSelect className="mt-1" name="action" defaultValue={first(raw.action)}>
             <option value="">All</option>
             {actions.map((action) => (
               <option key={action} value={action}>{action}</option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="text-sm">
           Entity type
-          <input className="mt-1 w-full rounded-md border px-2 py-1" name="entityType" defaultValue={first(raw.entityType)} />
+          <Input className="mt-1" name="entityType" defaultValue={first(raw.entityType)} />
         </label>
         <label className="text-sm">
           Actor id
-          <input className="mt-1 w-full rounded-md border px-2 py-1" name="actorId" defaultValue={first(raw.actorId)} />
+          <Input className="mt-1" name="actorId" defaultValue={first(raw.actorId)} />
         </label>
         <label className="text-sm">
           From
-          <input className="mt-1 w-full rounded-md border px-2 py-1" type="date" name="from" defaultValue={first(raw.from)} />
+          <Input className="mt-1" type="date" name="from" defaultValue={first(raw.from)} />
         </label>
         <label className="text-sm">
           To
-          <input className="mt-1 w-full rounded-md border px-2 py-1" type="date" name="to" defaultValue={first(raw.to)} />
+          <Input className="mt-1" type="date" name="to" defaultValue={first(raw.to)} />
         </label>
-        <button className="rounded-md border px-3 py-1 text-sm" type="submit">Filter</button>
+        <Button type="submit" variant="primary">Filter</Button>
       </form>
-      {rows.length === 0 ? <p className="text-sm">No audit rows match these filters.</p> : (
-        <AuditDiffTable
-          rows={rows.map((row) => ({
-            ...row,
-            createdAt: row.createdAt.toISOString(),
-          }))}
-        />
-      )}
+      <AuditDiffTable
+        view={view}
+        rows={rows.map((row) => ({
+          ...row,
+          createdAt: row.createdAt.toISOString(),
+        }))}
+      />
     </section>
   );
 }

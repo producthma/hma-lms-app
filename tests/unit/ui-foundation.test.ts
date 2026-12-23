@@ -27,5 +27,8 @@ describe("ui foundation tokens", () => {
     expect(statusLabel("IN_PROGRESS")).toBe("In progress");
     expect(statusLabel("PENDING_REVIEW")).toBe("Pending review");
     expect(statusLabel("OVERDUE")).toBe("Overdue");
+    expect(statusLabel("ON_TRACK")).toBe("On track");
+    expect(statusLabel("AT_RISK")).toBe("At risk");
+    expect(statusLabel("CRITICAL")).toBe("Critical");
   });
 });

@@ -47,7 +47,15 @@ test.describe("sheet to training", () => {
   test("manager can open team assignments and reviews", async ({ page }) => {
     await signIn(page, "sales.manager@example.com");
     await page.goto("/manager/assignments");
-    await expect(page.getByRole("heading", { name: /assignment/i })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /assignment/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /assign training/i })).toBeVisible();
+    const manage = page.getByRole("button", { name: /^manage$/i }).first();
+    if (await manage.count()) {
+      await manage.click();
+      await expect(page.getByRole("button", { name: /^save$/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^remove$/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^swap$/i })).toBeVisible();
+    }
     await page.goto("/manager/reviews");
     await expect(page.getByRole("heading", { name: /review/i })).toBeVisible();
   });

@@ -1,14 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { CoursesBrowser } from "@/components/admin/courses-browser";
+import { NativeSelect } from "@/components/shared/native-select";
+import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
+import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listCatalogue } from "@/server/services/catalogue.service";
 
@@ -25,49 +21,42 @@ export default async function AdminCoursesPage({
   }
   const params = await searchParams;
   const status = text(params.status);
+  const view = parseListView(text(params.view)) ?? "table";
   const courses = await listCatalogue(
     actor,
     status === "DRAFT" || status === "PUBLISHED" || status === "ARCHIVED" ? status : undefined,
   );
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Courses</h1>
-      <p className="text-sm text-muted-foreground">Read-only catalogue. Courses are maintained in the Google Sheet.</p>
-      <form method="get">
-        <select className="rounded-lg border px-3 py-2" name="status" defaultValue={status}>
-          <option value="">All statuses</option>
-          <option value="DRAFT">Draft</option>
-          <option value="PUBLISHED">Published</option>
-          <option value="ARCHIVED">Archived</option>
-        </select>
-        <button className="ml-2 rounded-lg border px-3 py-2" type="submit">Filter</button>
+    <section className={uiTokens.page}>
+      <PageHeader
+        title="Courses"
+        description="Read-only catalogue. Courses are maintained in the Google Sheet."
+      />
+      <form method="get" className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="view" value={view} />
+        <div className="space-y-1">
+          <label className="text-sm" htmlFor="course-status">Status</label>
+          <NativeSelect id="course-status" className="w-auto" name="status" defaultValue={status}>
+            <option value="">All statuses</option>
+            <option value="DRAFT">Draft</option>
+            <option value="PUBLISHED">Published</option>
+            <option value="ARCHIVED">Archived</option>
+          </NativeSelect>
+        </div>
+        <Button type="submit" variant="primary">Filter</Button>
       </form>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Title</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Content</TableHead>
-            <TableHead>Assessment</TableHead>
-            <TableHead>KPIs</TableHead>
-            <TableHead>Problems</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {courses.map((course) => (
-            <TableRow key={course.id}>
-              <TableCell>
-                <Link className="underline" href={`/admin/courses/${course.id}`}>{course.title}</Link>
-              </TableCell>
-              <TableCell>{course.status}</TableCell>
-              <TableCell>{course.contentCount}</TableCell>
-              <TableCell>{course.assessmentType ?? "—"}</TableCell>
-              <TableCell>{course.kpis.join(", ") || "—"}</TableCell>
-              <TableCell>{course.problem ?? "—"}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <CoursesBrowser
+        view={view}
+        courses={courses.map((course) => ({
+          id: course.id,
+          title: course.title,
+          status: course.status,
+          contentCount: course.contentCount,
+          assessmentType: course.assessmentType,
+          kpis: course.kpis,
+          problem: course.problem,
+        }))}
+      />
     </section>
   );
 }
