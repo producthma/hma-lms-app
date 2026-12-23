@@ -1,8 +1,12 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LibraryBrowser } from "@/components/library/library-browser";
+import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
-import { formatDuration } from "@/server/lib/courseRules";
 import { listKpis } from "@/server/services/kpi.service";
 import { listLibrary } from "@/server/services/library.service";
 
@@ -25,6 +29,7 @@ export default async function LibraryPage({
   const durationMax = text(params.durationMax);
   const kpiId = text(params.kpiId);
   const sort = text(params.sort);
+  const view = parseListView(text(params.view)) ?? "cards";
   const [courses, all, kpis] = await Promise.all([
     listLibrary(actor, {
       q,
@@ -41,58 +46,80 @@ export default async function LibraryPage({
   const categories = [...new Set(all.map((course) => course.category))].sort();
   const skills = [...new Set(all.flatMap((course) => course.skillTags))].sort();
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Library</h1>
-      <p className="text-sm text-muted-foreground">Published courses only. Courses are maintained in the Google Sheet.</p>
+    <section className={uiTokens.page}>
+      <PageHeader
+        title="Library"
+        description="Published courses only. Courses are maintained in the Google Sheet."
+      />
       <form className="grid gap-3 md:grid-cols-3" method="get">
-        <input className="rounded-lg border px-3 py-2" name="q" placeholder="Search" defaultValue={q} />
-        <select className="rounded-lg border px-3 py-2" name="category" defaultValue={category}>
-          <option value="">All categories</option>
-          {categories.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-        <select className="rounded-lg border px-3 py-2" name="skill" defaultValue={skill}>
-          <option value="">All skills</option>
-          {skills.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-        <select className="rounded-lg border px-3 py-2" name="format" defaultValue={format}>
-          <option value="">All formats</option>
-          <option value="VIDEO">Video</option>
-          <option value="DOCUMENT">Document</option>
-          <option value="LINK">Link</option>
-        </select>
-        <input className="rounded-lg border px-3 py-2" name="durationMax" type="number" min={1} placeholder="Max minutes" defaultValue={durationMax} />
-        <select className="rounded-lg border px-3 py-2" name="kpiId" defaultValue={kpiId}>
-          <option value="">All KPIs</option>
-          {kpis.map((kpi) => (
-            <option key={kpi.id} value={kpi.id}>{kpi.name}</option>
-          ))}
-        </select>
-        <select className="rounded-lg border px-3 py-2" name="sort" defaultValue={sort || "title"}>
-          <option value="title">Title</option>
-          <option value="newest">Newest</option>
-          <option value="duration">Duration</option>
-        </select>
-        <button className="rounded-lg border px-3 py-2" type="submit">Filter</button>
-      </form>
-      {courses.length === 0 ? (
-        <p>No published courses match.</p>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {courses.map((course) => (
-            <Link key={course.id} href={`/library/${course.id}`} className="space-y-2 rounded-xl border p-4">
-              <h2 className="text-lg font-medium">{course.title}</h2>
-              <p className="text-sm text-muted-foreground">
-                {course.category} · {formatDuration(course.durationMinutes)} · {course.learnerStatus}
-              </p>
-              <p className="text-sm">{course.skillTags.join(", ")}</p>
-            </Link>
-          ))}
+        <input type="hidden" name="view" value={view} />
+        <div className="space-y-1">
+          <Label htmlFor="library-q">Search</Label>
+          <Input id="library-q" name="q" placeholder="Search" defaultValue={q} />
         </div>
-      )}
+        <div className="space-y-1">
+          <Label htmlFor="library-category">Category</Label>
+          <select id="library-category" className={uiTokens.control} name="category" defaultValue={category}>
+            <option value="">All categories</option>
+            {categories.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="library-skill">Skill</Label>
+          <select id="library-skill" className={uiTokens.control} name="skill" defaultValue={skill}>
+            <option value="">All skills</option>
+            {skills.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="library-format">Format</Label>
+          <select id="library-format" className={uiTokens.control} name="format" defaultValue={format}>
+            <option value="">All formats</option>
+            <option value="VIDEO">Video</option>
+            <option value="DOCUMENT">Document</option>
+            <option value="LINK">Link</option>
+          </select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="library-duration">Max minutes</Label>
+          <Input id="library-duration" name="durationMax" type="number" min={1} placeholder="Max minutes" defaultValue={durationMax} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="library-kpi">KPI</Label>
+          <select id="library-kpi" className={uiTokens.control} name="kpiId" defaultValue={kpiId}>
+            <option value="">All KPIs</option>
+            {kpis.map((kpi) => (
+              <option key={kpi.id} value={kpi.id}>{kpi.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="library-sort">Sort</Label>
+          <select id="library-sort" className={uiTokens.control} name="sort" defaultValue={sort || "title"}>
+            <option value="title">Title</option>
+            <option value="newest">Newest</option>
+            <option value="duration">Duration</option>
+          </select>
+        </div>
+        <div className="flex items-end">
+          <Button type="submit" variant="primary">Filter</Button>
+        </div>
+      </form>
+      <LibraryBrowser
+        view={view}
+        courses={courses.map((course) => ({
+          id: course.id,
+          title: course.title,
+          category: course.category,
+          durationLabel: course.durationLabel,
+          learnerStatus: course.learnerStatus,
+          skillTags: course.skillTags,
+        }))}
+      />
     </section>
   );
 }

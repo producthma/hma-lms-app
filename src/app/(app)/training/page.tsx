@@ -1,34 +1,46 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { PageHeader } from "@/components/shared/page-header";
+import { TrainingBrowser } from "@/components/training/training-browser";
+import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listAssignments } from "@/server/services/assignment.service";
 
 export const instant = false;
 
-export default async function TrainingPage() {
+export default async function TrainingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const actor = await getCurrentActor();
   if (!actor) {
     redirect("/login");
   }
+  const params = await searchParams;
+  const view = parseListView(text(params.view)) ?? "cards";
   const rows = await listAssignments(actor, { mine: true });
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">My Training</h1>
-      {rows.length === 0 ? <p>You have no training yet. The library is open for self-enrolment.</p> : null}
-      <ul className="space-y-3">
-        {rows.map((row) => (
-          <li key={row.id} className="rounded-xl border p-4">
-            <Link className="font-medium underline" href={`/training/${row.id}`}>{row.course.title}</Link>
-            <p className="text-sm text-muted-foreground">
-              {row.status} · {row.source}{row.kpi ? ` · ${row.kpi.name}` : ""} · {row.progressPct}% viewed
-              {row.isOverdue ? " · Overdue" : ""}
-              {row.isLate ? " · Completed late" : ""}
-              {row.bestScorePct != null ? ` · Best ${row.bestScorePct}%` : ""}
-            </p>
-          </li>
-        ))}
-      </ul>
+    <section className={uiTokens.page}>
+      <PageHeader title="My Training" />
+      <TrainingBrowser
+        view={view}
+        rows={rows.map((row) => ({
+          id: row.id,
+          title: row.course.title,
+          status: row.status,
+          source: row.source,
+          kpiName: row.kpi?.name ?? null,
+          progressPct: row.progressPct,
+          isOverdue: row.isOverdue,
+          isLate: row.isLate,
+          bestScorePct: row.bestScorePct,
+        }))}
+      />
     </section>
   );
+}
+
+function text(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
