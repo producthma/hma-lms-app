@@ -16,6 +16,7 @@ test.describe("release flows", () => {
   test("login page is usable on a phone-width screen", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/login");
+    await expect(page.getByRole("heading", { level: 1, name: /sign in/i })).toBeVisible();
     await expect(page.getByLabel(/email/i)).toBeVisible();
     await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
   });
@@ -32,6 +33,12 @@ test.describe("sheet to training", () => {
     await page.goto("/admin/users");
     await expect(page.getByRole("heading", { name: /users/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /send welcome emails/i })).toBeVisible();
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { level: 1, name: /organisation dashboard/i })).toBeVisible();
+    await expect(page.getByRole("main").getByText("Active users", { exact: true })).toBeVisible();
+    await page.goto("/admin/settings");
+    await expect(page.getByRole("heading", { level: 1, name: /settings/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^save$/i }).first()).toBeVisible();
   });
 
   test("employee sees assigned training and library", async ({ page }) => {
@@ -41,7 +48,12 @@ test.describe("sheet to training", () => {
     await page.goto("/library");
     await expect(page.getByRole("heading", { name: /library/i })).toBeVisible();
     await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: /riley sales/i })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /riley sales/i })).toBeVisible();
+    await expect(page.getByRole("main").getByText("Open training", { exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole("button", { name: /open navigation/i })).toBeVisible();
+    await page.getByRole("button", { name: /open navigation/i }).click();
+    await expect(page.getByRole("link", { name: /^library$/i })).toBeVisible();
   });
 
   test("manager can open team assignments and reviews", async ({ page }) => {
@@ -58,6 +70,8 @@ test.describe("sheet to training", () => {
     }
     await page.goto("/manager/reviews");
     await expect(page.getByRole("heading", { name: /review/i })).toBeVisible();
+    await page.goto("/whats-new");
+    await expect(page.getByRole("heading", { level: 1, name: /what's new/i })).toBeVisible();
   });
 
   test("inactive employee cannot sign in", async ({ page }) => {

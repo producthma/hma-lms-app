@@ -1,7 +1,12 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { BackLink } from "@/components/shared/back-link";
+import { Card } from "@/components/shared/card-grid";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionHeading } from "@/components/shared/section-heading";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
 import { getPassPct } from "@/server/lib/settings";
@@ -21,20 +26,45 @@ export default async function ReviewDetailPage({ params }: { params: Promise<{ a
   }
   const passPct = await getPassPct();
   return (
-    <section className="space-y-4">
-      <Link className="text-sm underline" href="/manager/reviews">Back to reviews</Link>
-      <h1 className="text-2xl font-semibold">Review submission</h1>
-      {attempt.submissionText ? <p>{attempt.submissionText}</p> : null}
-      {attempt.submissionFileKey ? (
-        <a className="underline" href={`/api/files/${attempt.submissionFileKey.split("/").map(encodeURIComponent).join("/")}`}>Download file</a>
-      ) : null}
-      <p className="text-sm text-muted-foreground">Pass mark {passPct}%. A score at or above it passes.</p>
-      <form className="space-y-3" action={grade}>
-        <input type="hidden" name="attemptId" value={attempt.id} />
-        <input className="rounded border px-3 py-2" name="scorePct" type="number" min={0} max={100} required aria-label="Score" />
-        <textarea className="min-h-20 w-full rounded border p-3" name="feedback" placeholder="Feedback" />
-        <Button type="submit">Submit grade</Button>
-      </form>
+    <section className={uiTokens.page}>
+      <BackLink href="/manager/reviews">Back to reviews</BackLink>
+      <PageHeader title="Review submission" description={`Pass mark ${passPct}%. A score at or above it passes.`} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <SectionHeading>Submission</SectionHeading>
+          {attempt.submissionText ? <p>{attempt.submissionText}</p> : <p className="text-sm text-muted-foreground">No written answer.</p>}
+          {attempt.submissionFileKey ? (
+            <a className={uiTokens.link} href={`/api/files/${attempt.submissionFileKey.split("/").map(encodeURIComponent).join("/")}`}>
+              Download file
+            </a>
+          ) : null}
+        </Card>
+        <Card>
+          <SectionHeading>Grade</SectionHeading>
+          <form className="space-y-3" action={grade}>
+            <input type="hidden" name="attemptId" value={attempt.id} />
+            <div className="space-y-1">
+              <Label htmlFor="scorePct">Score</Label>
+              <input
+                id="scorePct"
+                className={uiTokens.control}
+                name="scorePct"
+                type="number"
+                min={0}
+                max={100}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="feedback">Feedback</Label>
+              <textarea id="feedback" className={`${uiTokens.control} min-h-24 py-2`} name="feedback" />
+            </div>
+            <Button type="submit" variant="primary">
+              Submit grade
+            </Button>
+          </form>
+        </Card>
+      </div>
     </section>
   );
 }

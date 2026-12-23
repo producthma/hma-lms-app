@@ -1,7 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 
+import { BackLink } from "@/components/shared/back-link";
+import { Card } from "@/components/shared/card-grid";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { QuizRunner } from "@/components/training/quiz-runner";
 import { SubmissionForm } from "@/components/training/submission-form";
+import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
 import { getAttempt } from "@/server/services/attempt.service";
@@ -19,20 +25,35 @@ export default async function AssessmentPage({ params }: { params: Promise<{ att
     notFound();
   }
   if (loaded === "removed") {
-    return <p>Your manager removed this training.</p>;
+    return (
+      <section className={uiTokens.page}>
+        <BackLink href="/training">Back to training</BackLink>
+        <PageHeader title="Assessment" />
+        <EmptyState title="Training removed" description="Your manager removed this training." />
+      </section>
+    );
   }
   const submitted = loaded.status !== "IN_PROGRESS";
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Assessment</h1>
+    <section className={uiTokens.page}>
+      <BackLink href={`/training/${loaded.assignmentId}`}>Back to training</BackLink>
+      <PageHeader
+        title="Assessment"
+        description={`Attempt ${loaded.attemptNo}. Pass mark ${loaded.passPctAtStart}%.`}
+        actions={<StatusBadge status={loaded.status === "IN_PROGRESS" ? "IN_PROGRESS" : loaded.passed ? "COMPLETED" : loaded.passed === false ? "FAILED" : "PENDING_REVIEW"} />}
+      />
       {loaded.assessmentType === "SUBMISSION" ? (
-        <div className="space-y-3">
+        <Card>
           {loaded.instructions ? <p>{loaded.instructions}</p> : null}
           {loaded.submissionText ? <p className="text-sm">{loaded.submissionText}</p> : null}
           {loaded.feedback ? <p className="text-sm">Feedback: {loaded.feedback}</p> : null}
-          {loaded.scorePct != null ? <p className="text-sm">Score {loaded.scorePct}% · {loaded.passed ? "Passed" : "Not passed"}</p> : null}
+          {loaded.scorePct != null ? (
+            <p className="text-sm tabular-nums">
+              Score {loaded.scorePct}% · {loaded.passed ? "Passed" : "Not passed"}
+            </p>
+          ) : null}
           <SubmissionForm attemptId={loaded.id} submitted={submitted} />
-        </div>
+        </Card>
       ) : (
         <QuizRunner
           attemptId={loaded.id}

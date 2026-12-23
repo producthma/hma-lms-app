@@ -3,16 +3,11 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 
+import { AuthCard } from "@/components/shared/auth-card";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { uiTokens } from "@/lib/ui-tokens";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -39,35 +34,27 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Forgot password</CardTitle>
-        <CardDescription>
-          We will email a link if the account exists.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <form className="space-y-4" onSubmit={onSubmit}>
-          <div className="space-y-1">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
-          {message ? <p role="status">{message}</p> : null}
-          <Button type="submit" disabled={pending}>
-            Send reset link
-          </Button>
-        </form>
-        <Link href="/login" className="text-sm underline">
-          Back to sign in
-        </Link>
-      </CardContent>
-    </Card>
+    <AuthCard title="Forgot password" description="We will email a link if the account exists.">
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div className="space-y-1">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+        {message ? <p role="status">{message}</p> : null}
+        <Button type="submit" variant="primary" disabled={pending} className="w-full">
+          {pending ? "Sending…" : "Send reset link"}
+        </Button>
+      </form>
+      <Link href="/login" className={`inline-flex min-h-11 items-center text-sm md:min-h-8 ${uiTokens.link}`}>
+        Back to sign in
+      </Link>
+    </AuthCard>
   );
 }

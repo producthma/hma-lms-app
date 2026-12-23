@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { uiTokens } from "@/lib/ui-tokens";
 
 export function SubmissionForm({ attemptId, submitted }: { attemptId: string; submitted: boolean }) {
   const router = useRouter();
@@ -27,10 +29,28 @@ export function SubmissionForm({ attemptId, submitted }: { attemptId: string; su
   }
   return (
     <form className="space-y-3" action={submit}>
-      <textarea className="min-h-24 w-full rounded-lg border p-3" name="text" placeholder="Your answer" />
-      <input name="file" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.zip" />
-      <Button type="submit" disabled={pending}>Submit</Button>
-      {message ? <p className="text-sm">{message}</p> : null}
+      <div className="space-y-1">
+        <Label htmlFor="submission-text">Your answer</Label>
+        <textarea id="submission-text" className={`${uiTokens.control} min-h-24 py-2`} name="text" />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="submission-file">Attachment</Label>
+        <input
+          id="submission-file"
+          className="block w-full text-sm file:mr-3 file:rounded-lg file:border file:border-input file:bg-background file:px-3 file:py-2"
+          name="file"
+          type="file"
+          accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.zip"
+        />
+      </div>
+      <Button type="submit" variant="primary" disabled={pending}>
+        Submit
+      </Button>
+      {message ? (
+        <p className="text-sm" role="alert">
+          {message}
+        </p>
+      ) : null}
     </form>
   );
 }

@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 
 import { SettingsForm } from "@/components/admin/settings-form";
+import { PageHeader } from "@/components/shared/page-header";
+import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listSettings } from "@/server/services/settings.service";
 
@@ -16,9 +18,8 @@ export default async function SettingsPage() {
   }
   const settings = await listSettings(actor);
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-      <p className="text-sm text-muted-foreground">Each change is written to the audit log.</p>
+    <section className={uiTokens.page}>
+      <PageHeader title="Settings" description="Each change is written to the audit log." />
       <SettingsForm settings={settings} />
     </section>
   );

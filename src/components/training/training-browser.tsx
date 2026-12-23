@@ -8,7 +8,7 @@ import { DataTable } from "@/components/shared/data-table";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ViewToggle } from "@/components/shared/view-toggle";
-import type { ListView } from "@/lib/ui-tokens";
+import { uiTokens, type ListView } from "@/lib/ui-tokens";
 
 export type TrainingRow = {
   id: string;
@@ -48,7 +48,7 @@ export function TrainingBrowser({
               key: "title",
               header: "Course",
               cell: (row) => (
-                <Link className="underline" href={`/training/${row.id}`}>
+                <Link className={uiTokens.link} href={`/training/${row.id}`}>
                   {row.title}
                 </Link>
               ),
@@ -87,7 +87,7 @@ export function TrainingBrowser({
           {rows.map((row) => (
             <Card key={row.id}>
               <CardTitle>
-                <Link className="underline" href={`/training/${row.id}`}>
+                <Link className={uiTokens.link} href={`/training/${row.id}`}>
                   {row.title}
                 </Link>
               </CardTitle>

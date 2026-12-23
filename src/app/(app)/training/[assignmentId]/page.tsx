@@ -1,7 +1,16 @@
 import { notFound, redirect } from "next/navigation";
 
+import { BackLink } from "@/components/shared/back-link";
+import { Card } from "@/components/shared/card-grid";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { ProgressBar } from "@/components/shared/progress-bar";
+import { SectionHeading } from "@/components/shared/section-heading";
+import { SourceBadge } from "@/components/shared/source-badge";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { ContentPlayer } from "@/components/training/content-player";
 import { StartAssessment } from "@/components/training/start-assessment";
+import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
 import { getPlayer } from "@/server/services/enrollment.service";
@@ -20,44 +29,66 @@ export default async function TrainingPlayerPage({
   const { assignmentId } = await params;
   const player = await loadPlayer(actor, assignmentId);
   if (player === "removed") {
-    return <p role="status">Your manager removed this training.</p>;
+    return (
+      <section className={uiTokens.page}>
+        <BackLink href="/training">Back to training</BackLink>
+        <PageHeader title="Training" />
+        <EmptyState title="Training removed" description="Your manager removed this training." />
+      </section>
+    );
   }
   if (!player) {
     notFound();
   }
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">{player.course.title}</h1>
-      <p className="text-sm text-muted-foreground">
-        {player.status} · {player.source}{player.kpi ? ` · ${player.kpi.name}` : ""}
-        {player.deadline ? ` · Due ${player.deadline.toISOString().slice(0, 10)}` : ""}
-        {player.isOverdue ? " · Overdue" : ""}. Progress {player.progress.viewed} of {player.progress.total} ({player.progress.progressPct}%).
-      </p>
-      <div className="h-2 rounded-full bg-muted">
-        <div className="h-2 rounded-full bg-primary" style={{ width: `${player.progress.progressPct}%` }} />
-      </div>
-      {player.contents.map((item) => (
-        <ContentPlayer key={item.id} assignmentId={player.id} item={item} />
-      ))}
-      <article className="rounded-xl border p-4">
-        <h2 className="font-medium">Assessment</h2>
-        {player.assessment ? (
-          <div className="space-y-2 text-sm">
-            <p>
-              {player.assessment.type}. {player.assessment.attemptsLeft} attempts left.
-              {player.assessment.timeLimitMinutes ? ` Time limit ${player.assessment.timeLimitMinutes} minutes.` : ""}
-            </p>
-            {player.status === "FAILED" ? <p>Ask your manager to reset attempts.</p> : null}
-            {player.assessment.unlocked ? (
-              <StartAssessment assignmentId={player.id} attemptId={player.assessment.inProgressAttemptId} />
-            ) : (
-              <p>Complete all content to unlock.</p>
-            )}
+    <section className={uiTokens.page}>
+      <BackLink href="/training">Back to training</BackLink>
+      <PageHeader
+        title={player.course.title}
+        description={
+          <>
+            {player.kpi ? `${player.kpi.name} · ` : ""}
+            {player.deadline ? `Due ${player.deadline.toISOString().slice(0, 10)}` : "No deadline"}
+            {player.isOverdue ? " · Overdue" : ""}. Progress {player.progress.viewed} of {player.progress.total} (
+            {player.progress.progressPct}%).
+          </>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={player.isOverdue ? "OVERDUE" : player.status} />
+            <SourceBadge source={player.source} />
           </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">This course has no assessment.</p>
-        )}
-      </article>
+        }
+      />
+      <ProgressBar value={player.progress.progressPct} label={`${player.course.title} progress`} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
+        <div className="space-y-4">
+          {player.contents.length === 0 ? (
+            <EmptyState title="No content" description="This course has no content items." />
+          ) : (
+            player.contents.map((item) => <ContentPlayer key={item.id} assignmentId={player.id} item={item} />)
+          )}
+        </div>
+        <Card>
+          <SectionHeading>Assessment</SectionHeading>
+          {player.assessment ? (
+            <div className="space-y-2 text-sm">
+              <p>
+                {player.assessment.type}. {player.assessment.attemptsLeft} attempts left.
+                {player.assessment.timeLimitMinutes ? ` Time limit ${player.assessment.timeLimitMinutes} minutes.` : ""}
+              </p>
+              {player.status === "FAILED" ? <p>Ask your manager to reset attempts.</p> : null}
+              {player.assessment.unlocked ? (
+                <StartAssessment assignmentId={player.id} attemptId={player.assessment.inProgressAttemptId} />
+              ) : (
+                <p>Complete all content to unlock.</p>
+              )}
+            </div>
+          ) : (
+            <EmptyState title="No assessment" description="This course has no assessment." />
+          )}
+        </Card>
+      </div>
     </section>
   );
 }

@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 
+import { Card } from "@/components/shared/card-grid";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
 type SettingRow = { key: string; value: unknown };
 
 const labels: Record<string, string> = {
@@ -45,19 +50,21 @@ export function SettingsForm({ settings }: { settings: SettingRow[] }) {
   return (
     <div className="space-y-4">
       {settings.map((row) => (
-        <label key={row.key} className="block text-sm">
-          {labels[row.key] ?? row.key}
-          <div className="mt-1 flex gap-2">
-            <input
-              className="w-full rounded-md border px-2 py-1"
+        <Card key={row.key}>
+          <Label htmlFor={`setting-${row.key}`}>{labels[row.key] ?? row.key}</Label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              id={`setting-${row.key}`}
               value={values[row.key] ?? ""}
               onChange={(event) => setValues((current) => ({ ...current, [row.key]: event.target.value }))}
             />
-            <button className="rounded-md border px-3 py-1" type="button" onClick={() => save(row.key)}>Save</button>
+            <Button type="button" variant="secondary" onClick={() => save(row.key)}>
+              Save
+            </Button>
           </div>
-        </label>
+        </Card>
       ))}
-      {message ? <p className="text-sm">{message}</p> : null}
+      {message ? <p className="text-sm" role="status">{message}</p> : null}
     </div>
   );
 }

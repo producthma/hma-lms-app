@@ -1,14 +1,13 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { BackLink } from "@/components/shared/back-link";
+import { Card } from "@/components/shared/card-grid";
+import { DataTable } from "@/components/shared/data-table";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionHeading } from "@/components/shared/section-heading";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
 import { getKpi } from "@/server/services/kpi.service";
@@ -31,77 +30,74 @@ export default async function ManagerKpiDetailPage({
     notFound();
   }
   const { kpi, team } = loaded;
+  const rows = team.map((row) => ({
+    id: row.user.id,
+    name: row.user.name,
+    cycleKey: row.latest?.cycleKey ?? "—",
+    value: row.latest?.value ?? "—",
+    achievementPct: row.latest ? `${row.latest.achievementPct}%` : "—",
+    status: row.latest?.status ?? null,
+  }));
   return (
-    <section className="space-y-6">
-      <Link href="/manager/kpis" className="text-sm underline">
-        Back to KPIs
-      </Link>
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{kpi.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {kpi.department.name}. Target {kpi.target} {kpi.unit}. Threshold {kpi.thresholdPct}%.{" "}
-          {kpi.direction === "HIGHER_IS_BETTER" ? "Higher is better." : "Lower is better."} Training is considered
-          after {kpi.consecutiveCycles} cycle{kpi.consecutiveCycles === 1 ? "" : "s"} below threshold. Read-only.
-        </p>
+    <section className={uiTokens.page}>
+      <BackLink href="/manager/kpis">Back to KPIs</BackLink>
+      <PageHeader
+        title={kpi.name}
+        description={`${kpi.department.name}. Target ${kpi.target} ${kpi.unit}. Threshold ${kpi.thresholdPct}%. ${
+          kpi.direction === "HIGHER_IS_BETTER" ? "Higher is better." : "Lower is better."
+        } Training is considered after ${kpi.consecutiveCycles} cycle${kpi.consecutiveCycles === 1 ? "" : "s"} below threshold. Read-only.`}
+      />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <SectionHeading>Linked courses</SectionHeading>
+          {kpi.courses.length === 0 ? (
+            <EmptyState title="No linked courses" description="No courses are linked to this KPI." />
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {kpi.courses.map((course) => (
+                <li key={course.id} className="flex flex-wrap items-center gap-2">
+                  <span>{course.title}</span>
+                  <span className="text-muted-foreground">({course.courseCode})</span>
+                  <StatusBadge status={course.status} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card>
+          <SectionHeading>Exclusions</SectionHeading>
+          {kpi.exclusions.length === 0 ? (
+            <EmptyState title="No exclusions" description="No one is excluded from this KPI." />
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {kpi.exclusions.map((user) => (
+                <li key={user.id}>
+                  {user.name} ({user.email})
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       </div>
-      <div>
-        <h2 className="text-lg font-medium">Linked courses</h2>
-        {kpi.courses.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No courses are linked to this KPI.</p>
-        ) : (
-          <ul className="list-disc pl-5 text-sm">
-            {kpi.courses.map((course) => (
-              <li key={course.id}>
-                {course.title} ({course.courseCode}, {course.status})
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div>
-        <h2 className="text-lg font-medium">Exclusions</h2>
-        {kpi.exclusions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No one is excluded.</p>
-        ) : (
-          <ul className="list-disc pl-5 text-sm">
-            {kpi.exclusions.map((user) => (
-              <li key={user.id}>
-                {user.name} ({user.email})
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className="space-y-2">
-        <h2 className="text-lg font-medium">Team results</h2>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Employee</TableHead>
-              <TableHead>Latest cycle</TableHead>
-              <TableHead>Value</TableHead>
-              <TableHead>Achievement</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {team.map((row) => (
-              <TableRow key={row.user.id}>
-                <TableCell>{row.user.name}</TableCell>
-                {row.latest ? (
-                  <>
-                    <TableCell>{row.latest.cycleKey}</TableCell>
-                    <TableCell>{row.latest.value}</TableCell>
-                    <TableCell>{row.latest.achievementPct}%</TableCell>
-                    <TableCell>{row.latest.status}</TableCell>
-                  </>
-                ) : (
-                  <TableCell colSpan={4}>No result yet</TableCell>
-                )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      <div className="space-y-3">
+        <SectionHeading>Team results</SectionHeading>
+        <DataTable
+          caption="Team KPI results"
+          rows={rows}
+          emptyTitle="No team results yet"
+          emptyDescription="Scores appear here after they are recorded."
+          columns={[
+            { key: "name", header: "Employee", cell: (row) => row.name },
+            { key: "cycle", header: "Latest cycle", cell: (row) => row.cycleKey },
+            { key: "value", header: "Value", cell: (row) => row.value },
+            { key: "achievement", header: "Achievement", cell: (row) => row.achievementPct },
+            {
+              key: "status",
+              header: "Status",
+              cell: (row) => <StatusBadge status={row.status} />,
+            },
+          ]}
+        />
       </div>
     </section>
   );

@@ -2,7 +2,7 @@
 
 Visual standards for the KPI-Linked Training app. Tokens live in `src/lib/ui-tokens.ts` and `src/app/globals.css`. Use the existing Tailwind and shadcn/ui components. Do not add another UI library.
 
-Phase 11 part 1 applied these rules on the course library, course detail, and employee Training list. Part 2 adds type, colour, and list patterns, and converts the remaining list screens.
+Phase 11 part 1 applied these rules on the course library, course detail, and employee Training list. Part 2 adds type, colour, and list patterns, and converts the remaining list screens. Part 3 converts dashboards, detail pages, settings, What's new, and the sign-in and password pages, and adds loading and error screens for every route group.
 
 ## Type
 
@@ -39,8 +39,10 @@ Keep the STAGING banner.
 ## Spacing
 
 - Page sections use `space-y-4` on every page, including dashboards.
-- Dashboard pages that are not list screens stay for a later part. The spacing rule is defined here.
+- Dashboard summary tiles sit in a grid. Chart lines, axes, and KPI health bars use the theme chart and semantic colours.
 - Cards use one padding: `p-4`.
+- Detail pages use `PageHeader` with a back link, and a two-column layout when related lists sit beside the main record.
+- Sign-in, forgot-password, and reset-password stay centred. They use the same Inter font, tokens, and `AuthCard`.
 
 ## Radius
 
@@ -70,11 +72,11 @@ Tables use `DataTable`: real `<table>` semantics, sticky header, consistent row 
 
 Cards use `CardGrid` and `Card`.
 
-Empty lists use `EmptyState`. Route loading uses skeletons.
+Empty lists use `EmptyState`. Route loading uses skeletons. Every route group has a loading screen and an error screen with a Try again button.
 
 ## Shell
 
-Sidebar, top bar, links, and focus rings use the same tokens. The skip link, labelled controls, and keyboard operation stay in place.
+Sidebar, top bar, links, and focus rings use the same tokens. The skip link, labelled controls, and keyboard operation stay in place. On a phone-sized screen the sidebar collapses to a menu button, tables scroll horizontally, and controls are at least 44px tall.
 
 ## Accessibility
 

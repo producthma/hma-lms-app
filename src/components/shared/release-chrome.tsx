@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { uiTokens } from "@/lib/ui-tokens";
+
 export function ReleaseChrome({
   version,
   staging,
@@ -47,16 +50,16 @@ export function ReleaseChrome({
       ) : null}
       {open ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-labelledby="whats-new-title">
-          <div className="w-full max-w-md rounded-md bg-background p-4 shadow">
-            <h2 id="whats-new-title" className="text-lg font-medium">What&apos;s new in {version}</h2>
+          <div className={`${uiTokens.card} w-full max-w-md shadow`}>
+            <h2 id="whats-new-title" className={uiTokens.h2}>What&apos;s new in {version}</h2>
             <ul className="mt-2 list-disc pl-5 text-sm">
               {notes.map((note) => (
                 <li key={note}>{note}</li>
               ))}
             </ul>
-            <button className="mt-4 rounded-md border px-3 py-1 text-sm" type="button" onClick={() => void dismiss()}>
+            <Button className="mt-4" type="button" variant="secondary" onClick={() => void dismiss()}>
               Dismiss
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -67,7 +70,7 @@ export function ReleaseChrome({
 export function VersionFooter({ version }: { version: string }) {
   return (
     <footer className="border-t px-4 py-3 text-sm text-muted-foreground">
-      Version {version}. <Link className="underline" href="/whats-new">What&apos;s new</Link>
+      Version {version}. <Link className={uiTokens.link} href="/whats-new">What&apos;s new</Link>
     </footer>
   );
 }
