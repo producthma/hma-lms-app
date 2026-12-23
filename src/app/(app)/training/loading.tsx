@@ -1,12 +1,5 @@
-import { CardGridSkeleton } from "@/components/shared/data-table";
-import { Skeleton } from "@/components/ui/skeleton";
-import { uiTokens } from "@/lib/ui-tokens";
+import { RouteLoading } from "@/components/shared/route-loading";
 
 export default function TrainingLoading() {
-  return (
-    <section className={uiTokens.page} aria-busy="true" aria-live="polite">
-      <Skeleton className="h-8 w-48" />
-      <CardGridSkeleton />
-    </section>
-  );
+  return <RouteLoading variant="list" />;
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { uiTokens } from "@/lib/ui-tokens";
 
@@ -67,7 +68,7 @@ export function Heatmap({
   rows: { user: { id: string; name: string }; cells: Array<{ status: string; achievementPct: number } | null> }[];
 }) {
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">No team scores to show yet.</p>;
+    return <EmptyState title="No team scores yet" description="Heatmap cells appear after scores are recorded." />;
   }
   return (
     <div className={`${uiTokens.radius} overflow-x-auto border`}>

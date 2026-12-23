@@ -1,7 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { KpiCard, StatTile, StatusBadge, SyncLabel } from "@/components/dashboard/widgets";
+import { KpiCard, StatTile, SyncLabel } from "@/components/dashboard/widgets";
+import { BackLink } from "@/components/shared/back-link";
+import { Card, CardGrid, CardTitle } from "@/components/shared/card-grid";
+import { DataTable } from "@/components/shared/data-table";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { ProgressBar } from "@/components/shared/progress-bar";
+import { SectionHeading } from "@/components/shared/section-heading";
+import { SourceBadge } from "@/components/shared/source-badge";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { employeeDashboard } from "@/server/services/dashboard.service";
 
@@ -16,86 +26,150 @@ export default async function DashboardPage() {
   return <EmployeeDashboard data={data} />;
 }
 
-export function EmployeeDashboard({ data }: { data: Awaited<ReturnType<typeof employeeDashboard>> }) {
+export function EmployeeDashboard({
+  data,
+  backHref,
+  backLabel,
+}: {
+  data: Awaited<ReturnType<typeof employeeDashboard>>;
+  backHref?: string;
+  backLabel?: string;
+}) {
+  const overdueCount = data.attention.filter((item) => item.overdue).length;
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">{data.user.name}</h1>
+    <section className={uiTokens.page}>
+      {backHref && backLabel ? <BackLink href={backHref}>{backLabel}</BackLink> : null}
+      <PageHeader
+        title={data.user.name}
+        description={data.user.department ?? "Employee dashboard"}
+      />
       <SyncLabel lastSyncedAt={data.banner.lastSyncedAt} stale={data.banner.stale} />
-      <div className="grid gap-3 md:grid-cols-3">
-        {data.kpis.length === 0 ? <p>Your manager has not recorded scores.</p> : null}
-        {data.kpis.map((kpi) => (
-          <KpiCard key={kpi.id} href={`/kpis/${kpi.id}`} {...kpi} />
-        ))}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StatTile label="Open training" value={data.training.length} />
+        <StatTile label="Due soon" value={data.attention.length} />
+        <StatTile label="Overdue" value={overdueCount} />
       </div>
-      <div>
-        <h2 className="text-lg font-medium">Needs attention</h2>
-        {data.attention.length === 0 ? <p className="text-sm text-muted-foreground">Nothing due in the next 7 days.</p> : null}
-        <ul className="space-y-2">
-          {data.attention.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
-              <span>{item.title} · {item.deadline?.toISOString().slice(0, 10)}{item.overdue ? " · Overdue" : ""}</span>
-              <Link className="underline" href={`/training/${item.id}`}>Continue</Link>
-            </li>
-          ))}
-        </ul>
+      <div className="space-y-3">
+        <SectionHeading>KPIs</SectionHeading>
+        {data.kpis.length === 0 ? (
+          <EmptyState title="No KPI scores yet" description="Your manager has not recorded scores." />
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {data.kpis.map((kpi) => (
+              <KpiCard key={kpi.id} href={`/kpis/${kpi.id}`} {...kpi} />
+            ))}
+          </div>
+        )}
       </div>
-      <div>
-        <h2 className="text-lg font-medium">My training</h2>
-        {data.training.length === 0 ? <p>No training yet.</p> : null}
-        <ul className="space-y-2">
-          {data.training.map((item) => (
-            <li key={item.id} className="rounded-xl border p-3 text-sm">
-              <Link className="underline" href={`/training/${item.id}`}>{item.title}</Link>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <StatusBadge status={item.status} />
-                <span>{item.progressPct}%</span>
-                <span>{sourceLabel(item.source, item.kpiName)}</span>
-                {item.bestScorePct != null ? <span>Best {item.bestScorePct}%</span> : null}
-              </div>
-            </li>
-          ))}
-        </ul>
+      <div className="space-y-3">
+        <SectionHeading>Needs attention</SectionHeading>
+        {data.attention.length === 0 ? (
+          <EmptyState title="Nothing due soon" description="Nothing is due in the next 7 days." />
+        ) : (
+          <CardGrid>
+            {data.attention.map((item) => (
+              <Card key={item.id}>
+                <CardTitle>
+                  <Link className={uiTokens.link} href={`/training/${item.id}`}>
+                    {item.title}
+                  </Link>
+                </CardTitle>
+                <p className="text-sm tabular-nums text-muted-foreground">
+                  Due {item.deadline?.toISOString().slice(0, 10)}
+                </p>
+                {item.overdue ? <StatusBadge status="OVERDUE" /> : <StatusBadge status="ASSIGNED" />}
+              </Card>
+            ))}
+          </CardGrid>
+        )}
       </div>
-      <div>
-        <h2 className="text-lg font-medium">Impact</h2>
-        {data.impact.length === 0 ? <p className="text-sm text-muted-foreground">No completed KPI training yet.</p> : null}
-        <ul className="space-y-1 text-sm">
-          {data.impact.map((item) => (
-            <li key={`${item.course}-${item.kpi}`}>
-              {item.kpi}: {item.after1 == null ? "waiting for next score" : `KPI went from ${item.baseline}% → ${item.after1}% (${item.delta} pts)`}
-            </li>
-          ))}
-        </ul>
+      <div className="space-y-3">
+        <SectionHeading>My training</SectionHeading>
+        {data.training.length === 0 ? (
+          <EmptyState title="No training yet" description="Assigned and self-enrolled courses appear here." />
+        ) : (
+          <CardGrid>
+            {data.training.map((item) => (
+              <Card key={item.id}>
+                <CardTitle>
+                  <Link className={uiTokens.link} href={`/training/${item.id}`}>
+                    {item.title}
+                  </Link>
+                </CardTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge status={item.status} />
+                  <SourceBadge source={item.source} />
+                </div>
+                <ProgressBar value={item.progressPct} label={`${item.title} progress`} />
+                {item.kpiName ? <p className="text-sm text-muted-foreground">Assigned for KPI: {item.kpiName}</p> : null}
+                {item.bestScorePct != null ? <p className="text-sm tabular-nums">Best {item.bestScorePct}%</p> : null}
+              </Card>
+            ))}
+          </CardGrid>
+        )}
       </div>
-      <div>
-        <h2 className="text-lg font-medium">Training history</h2>
-        {data.history.length === 0 ? <p className="text-sm text-muted-foreground">No completed courses.</p> : null}
-        <ul className="text-sm">
-          {data.history.map((item) => (
-            <li key={item.id}>{item.title} · {item.completedAt?.toISOString().slice(0, 10)} · {item.bestScorePct ?? "—"}</li>
-          ))}
-        </ul>
+      <div className="space-y-3">
+        <SectionHeading>Impact</SectionHeading>
+        {data.impact.length === 0 ? (
+          <EmptyState title="No completed KPI training yet" description="Impact appears after a linked course is finished." />
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {data.impact.map((item) => (
+              <li key={`${item.course}-${item.kpi}`} className={uiTokens.card}>
+                {item.kpi}: {item.after1 == null ? "waiting for next score" : `KPI went from ${item.baseline}% → ${item.after1}% (${item.delta} pts)`}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      <div>
-        <h2 className="text-lg font-medium">Recommended from library</h2>
-        {data.recommendations.length === 0 ? <p className="text-sm text-muted-foreground">No recommendations right now.</p> : null}
-        <div className="grid gap-2 md:grid-cols-3">
-          {data.recommendations.map((course) => (
-            <Link key={course.id} className="rounded-xl border p-3 text-sm underline" href={`/library/${course.id}`}>{course.title}</Link>
-          ))}
-        </div>
+      <div className="space-y-3">
+        <SectionHeading>Training history</SectionHeading>
+        <DataTable
+          caption="Completed courses"
+          rows={data.history}
+          emptyTitle="No completed courses"
+          emptyDescription="Finished training appears here."
+          columns={[
+            {
+              key: "title",
+              header: "Course",
+              cell: (item) => (
+                <Link className={uiTokens.link} href={`/training/${item.id}`}>
+                  {item.title}
+                </Link>
+              ),
+            },
+            {
+              key: "completed",
+              header: "Completed",
+              cell: (item) => item.completedAt?.toISOString().slice(0, 10) ?? "—",
+            },
+            {
+              key: "score",
+              header: "Best score",
+              cell: (item) => (item.bestScorePct == null ? "—" : `${item.bestScorePct}%`),
+            },
+          ]}
+        />
       </div>
-      <StatTile label="Open training" value={data.training.length} />
+      <div className="space-y-3">
+        <SectionHeading>Recommended from library</SectionHeading>
+        {data.recommendations.length === 0 ? (
+          <EmptyState title="No recommendations right now" description="Courses linked to at-risk KPIs appear here." />
+        ) : (
+          <CardGrid>
+            {data.recommendations.map((course) => (
+              <Card key={course.id}>
+                <CardTitle>
+                  <Link className={uiTokens.link} href={`/library/${course.id}`}>
+                    {course.title}
+                  </Link>
+                </CardTitle>
+              </Card>
+            ))}
+          </CardGrid>
+        )}
+      </div>
     </section>
   );
-}
-
-function sourceLabel(source: string, kpiName: string | null) {
-  if (source === "KPI_AUTO") {
-    return `Assigned for KPI: ${kpiName ?? "KPI"}`;
-  }
-  if (source === "MANAGER") {
-    return "Assigned by manager";
-  }
-  return "Self-enrolled";
 }

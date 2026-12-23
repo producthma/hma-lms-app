@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Heatmap, StatTile, SyncLabel } from "@/components/dashboard/widgets";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { uiTokens } from "@/lib/ui-tokens";
@@ -42,7 +43,7 @@ export default async function ManagerDashboardPage() {
       </div>
       <div>
         <SectionHeading>Team impact</SectionHeading>
-        {data.impact.length === 0 ? <p className="text-sm text-muted-foreground">No impact records yet.</p> : null}
+        {data.impact.length === 0 ? <EmptyState title="No impact records yet" description="Impact appears after linked training is completed." /> : null}
         <ul className="text-sm">
           {data.impact.map((item) => (
             <li key={`${item.employee}-${item.course}`}>{item.employee} · {item.kpi} · {item.course}: {item.baseline} → {item.after1 ?? "waiting"} {item.overlap ?? ""}</li>

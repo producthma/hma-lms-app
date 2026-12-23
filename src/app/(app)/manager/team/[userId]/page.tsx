@@ -17,7 +17,7 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ use
   if (!data) {
     notFound();
   }
-  return <EmployeeDashboard data={data} />;
+  return <EmployeeDashboard data={data} backHref="/manager/team" backLabel="Back to team" />;
 }
 
 async function load(actor: NonNullable<Awaited<ReturnType<typeof getCurrentActor>>>, userId: string) {

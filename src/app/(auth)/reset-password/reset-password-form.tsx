@@ -4,16 +4,11 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { AuthCard } from "@/components/shared/auth-card";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { uiTokens } from "@/lib/ui-tokens";
 
 export function ResetPasswordForm() {
   const token = useSearchParams().get("token") ?? "";
@@ -41,43 +36,37 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Set a new password</CardTitle>
-        <CardDescription>Use at least 10 characters.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {token ? (
-          <form className="space-y-4" onSubmit={onSubmit}>
-            <div className="space-y-1">
-              <Label htmlFor="password">New password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                minLength={10}
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
-            {message ? (
-              <p role="alert" className="text-sm text-destructive">
-                {message}
-              </p>
-            ) : null}
-            <Button type="submit" disabled={pending}>
-              Save password
-            </Button>
-          </form>
-        ) : (
-          <p role="alert">This link is missing a token.</p>
-        )}
-        <Link href="/login" className="text-sm underline">
-          Back to sign in
-        </Link>
-      </CardContent>
-    </Card>
+    <AuthCard title="Set a new password" description="Use at least 10 characters.">
+      {token ? (
+        <form className="space-y-4" onSubmit={onSubmit}>
+          <div className="space-y-1">
+            <Label htmlFor="password">New password</Label>
+            <Input
+              id="password"
+              type="password"
+              autoComplete="new-password"
+              minLength={10}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </div>
+          {message ? (
+            <p role="alert" className="text-sm text-destructive">
+              {message}
+            </p>
+          ) : null}
+          <Button type="submit" variant="primary" disabled={pending} className="w-full">
+            {pending ? "Saving…" : "Save password"}
+          </Button>
+        </form>
+      ) : (
+        <p role="alert">This link is missing a token.</p>
+      )}
+      <Link href="/login" className={`inline-flex min-h-11 items-center text-sm md:min-h-8 ${uiTokens.link}`}>
+        Back to sign in
+      </Link>
+    </AuthCard>
   );
 }
 

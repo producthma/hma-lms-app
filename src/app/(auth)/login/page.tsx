@@ -1,13 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { AuthCard } from "@/components/shared/auth-card";
+import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 
 import { LoginForm } from "./login-form";
@@ -32,19 +27,11 @@ export default async function LoginPage({
       : "/dashboard";
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Sign in</CardTitle>
-        <CardDescription>
-          KPI-Linked Training & Performance Tool
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <LoginForm callbackUrl={callbackUrl} />
-        <Link href="/forgot-password" className="text-sm underline">
-          Forgot password
-        </Link>
-      </CardContent>
-    </Card>
+    <AuthCard title="Sign in" description="KPI-Linked Training & Performance Tool">
+      <LoginForm callbackUrl={callbackUrl} />
+      <Link href="/forgot-password" className={`inline-flex min-h-11 items-center text-sm md:min-h-8 ${uiTokens.link}`}>
+        Forgot password
+      </Link>
+    </AuthCard>
   );
 }

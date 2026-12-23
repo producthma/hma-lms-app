@@ -92,15 +92,15 @@ export function AppShell({
           showWhatsNew={showWhatsNew}
           notes={notes}
         />
-        <header className="flex items-center justify-between gap-3 border-b bg-card px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3">
           <div className="flex items-center gap-2">
             <MobileNav links={links} />
             <p className="text-sm font-medium">KPI-Linked Training</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/notifications"
-              className={`inline-flex items-center gap-1 ${uiTokens.navLink} hover:bg-muted`}
+              className={`inline-flex min-h-11 items-center gap-1 md:min-h-8 ${uiTokens.navLink} hover:bg-muted`}
               aria-label={`Notifications, ${unread} unread`}
             >
               <Bell className="size-4" />
@@ -162,7 +162,7 @@ function MobileNav({ links }: { links: NavItem[] }) {
   return (
     <Sheet>
       <SheetTrigger
-        className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden"
+        className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden"
         aria-label="Open navigation"
       >
         <Menu className="size-4" />
@@ -207,7 +207,7 @@ function ProfileDialog({
   return (
     <Dialog>
       <DialogTrigger
-        className={`${uiTokens.navLink} hover:bg-muted`}
+        className={`inline-flex min-h-11 items-center md:min-h-8 ${uiTokens.navLink} hover:bg-muted`}
         aria-label="Profile"
       >
         {user.name}
@@ -267,7 +267,7 @@ function ChangePasswordDialog() {
 
   return (
     <Dialog>
-      <DialogTrigger className={`${uiTokens.navLink} hover:bg-muted`}>
+      <DialogTrigger className={`inline-flex min-h-11 items-center md:min-h-8 ${uiTokens.navLink} hover:bg-muted`}>
         Change password
       </DialogTrigger>
       <DialogContent>

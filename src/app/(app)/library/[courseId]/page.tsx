@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -32,9 +34,7 @@ export default async function LibraryCoursePage({
   const { course, passPct } = loaded;
   return (
     <section className={uiTokens.page}>
-      <Link href="/library" className="text-sm underline">
-        Back to library
-      </Link>
+      <BackLink href="/library">Back to library</BackLink>
       <PageHeader
         title={course.title}
         description={
@@ -62,13 +62,13 @@ export default async function LibraryCoursePage({
             {course.assessment.timeLimitMinutes ? ` Time limit ${course.assessment.timeLimitMinutes} minutes.` : ""}
           </p>
         ) : (
-          <p className="text-sm">No assessment.</p>
+          <EmptyState title="No assessment" description="This course has no assessment." />
         )}
       </Card>
       <Card>
         <SectionHeading>Supports KPIs</SectionHeading>
         {course.kpis.length === 0 ? (
-          <p className="text-sm text-muted-foreground">None.</p>
+          <EmptyState title="No linked KPIs" description="This course does not support a KPI." />
         ) : (
           <ul className="list-disc pl-5 text-sm">
             {course.kpis.map((kpi) => (

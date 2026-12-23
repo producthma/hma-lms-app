@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { BackLink } from "@/components/shared/back-link";
+import { Card } from "@/components/shared/card-grid";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionHeading } from "@/components/shared/section-heading";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
 import { getCatalogueCourse } from "@/server/services/catalogue.service";
@@ -22,29 +29,54 @@ export default async function AdminCoursePage({
     notFound();
   }
   return (
-    <section className="space-y-4">
-      <Link href="/admin/courses" className="text-sm underline">Back to courses</Link>
-      <h1 className="text-2xl font-semibold">{course.title}</h1>
-      <p className="text-sm text-muted-foreground">
-        {course.courseCode} · {course.status} · {course.durationLabel}. Read-only.
-      </p>
+    <section className={uiTokens.page}>
+      <BackLink href="/admin/courses">Back to courses</BackLink>
+      <PageHeader
+        title={course.title}
+        description={`${course.courseCode} · ${course.durationLabel}. Read-only.`}
+        actions={<StatusBadge status={course.status} />}
+      />
       {course.problem ? <p className="text-sm">Problems: {course.problem}</p> : null}
       {course.description ? <p>{course.description}</p> : null}
-      <div>
-        <h2 className="text-lg font-medium">Contents</h2>
-        <ul className="space-y-1 text-sm">
-          {course.contents.map((item) => (
-            <li key={item.id}>
-              {item.position}. {item.title} ({item.type}){" "}
-              <a className="underline" href={item.url} target="_blank" rel="noreferrer">{item.url}</a>
-              {item.active ? "" : " · inactive"}
-            </li>
-          ))}
-        </ul>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <SectionHeading>Contents</SectionHeading>
+          {course.contents.length === 0 ? (
+            <EmptyState title="No contents" description="This course has no content items." />
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {course.contents.map((item) => (
+                <li key={item.id}>
+                  {item.position}. {item.title} ({item.type}){" "}
+                  <a className={uiTokens.link} href={item.url} target="_blank" rel="noreferrer">
+                    {item.url}
+                  </a>
+                  {item.active ? "" : " · inactive"}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card>
+          <SectionHeading>Mapped KPIs</SectionHeading>
+          {course.kpis.length === 0 ? (
+            <EmptyState title="No mapped KPIs" description="This course is not linked to a KPI." />
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {course.kpis.map((kpi) => (
+                <li key={kpi.id}>
+                  <Link className={uiTokens.link} href={`/kpis/${kpi.id}`}>
+                    {kpi.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       </div>
-      <div>
-        <h2 className="text-lg font-medium">Quiz preview</h2>
-        {course.assessment ? (
+      <Card>
+        <SectionHeading>Quiz preview</SectionHeading>
+        {course.assessment && course.assessment.questions.length > 0 ? (
           <ul className="space-y-3 text-sm">
             {course.assessment.questions.map((question) => (
               <li key={question.id}>
@@ -63,20 +95,12 @@ export default async function AdminCoursePage({
               </li>
             ))}
           </ul>
+        ) : course.assessment ? (
+          <EmptyState title="No questions yet" description="This assessment has no questions to preview." />
         ) : (
-          <p className="text-sm">No assessment.</p>
+          <EmptyState title="No assessment" description="This course has no quiz or submission." />
         )}
-      </div>
-      <div>
-        <h2 className="text-lg font-medium">Mapped KPIs</h2>
-        <ul className="list-disc pl-5 text-sm">
-          {course.kpis.map((kpi) => (
-            <li key={kpi.id}>
-              <Link className="underline" href={`/kpis/${kpi.id}`}>{kpi.name}</Link>
-            </li>
-          ))}
-        </ul>
-      </div>
+      </Card>
     </section>
   );
 }
