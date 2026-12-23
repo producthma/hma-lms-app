@@ -1,31 +1,41 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { ReviewsBrowser } from "@/components/manager/reviews-browser";
+import { PageHeader } from "@/components/shared/page-header";
+import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listReviews } from "@/server/services/attempt.service";
 
 export const instant = false;
 
-export default async function ReviewsPage() {
+export default async function ReviewsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const actor = await getCurrentActor();
   if (!actor) {
     redirect("/login");
   }
+  const params = await searchParams;
+  const view = parseListView(text(params.view)) ?? "table";
   const rows = await listReviews(actor);
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Reviews</h1>
-      {rows.length === 0 ? <p>No submissions are waiting.</p> : null}
-      <ul className="space-y-2">
-        {rows.map((row) => (
-          <li key={row.id}>
-            <Link className="underline" href={`/manager/reviews/${row.id}`}>
-              {row.user.name} · {row.courseTitle}
-            </Link>
-            <span className="text-sm text-muted-foreground"> {row.submittedAt?.toISOString().slice(0, 16).replace("T", " ")}</span>
-          </li>
-        ))}
-      </ul>
+    <section className={uiTokens.page}>
+      <PageHeader title="Reviews" />
+      <ReviewsBrowser
+        view={view}
+        rows={rows.map((row) => ({
+          id: row.id,
+          employeeName: row.user.name,
+          courseTitle: row.courseTitle,
+          submittedAt: row.submittedAt?.toISOString().slice(0, 16).replace("T", " ") ?? "—",
+        }))}
+      />
     </section>
   );
+}
+
+function text(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }

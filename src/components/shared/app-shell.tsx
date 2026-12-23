@@ -8,6 +8,7 @@ import { Bell, LogOut, Menu } from "lucide-react";
 import type { Role } from "@prisma/client";
 
 import { ReleaseChrome, VersionFooter } from "@/components/shared/release-chrome";
+import { uiTokens } from "@/lib/ui-tokens";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -79,7 +80,7 @@ export function AppShell({
     <div className="flex min-h-screen flex-col">
       <a className="sr-only focus:not-sr-only focus:absolute focus:p-2" href="#main">Skip to content</a>
       <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 border-r bg-card p-4 md:block">
+      <aside className="hidden w-60 shrink-0 border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground md:block">
         <p className="mb-4 text-sm font-semibold">KPI Training</p>
         <NavLinks links={links} />
       </aside>
@@ -91,7 +92,7 @@ export function AppShell({
           showWhatsNew={showWhatsNew}
           notes={notes}
         />
-        <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
+        <header className="flex items-center justify-between gap-3 border-b bg-card px-4 py-3">
           <div className="flex items-center gap-2">
             <MobileNav links={links} />
             <p className="text-sm font-medium">KPI-Linked Training</p>
@@ -99,7 +100,7 @@ export function AppShell({
           <div className="flex items-center gap-2">
             <Link
               href="/notifications"
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm hover:bg-muted"
+              className={`inline-flex items-center gap-1 ${uiTokens.navLink} hover:bg-muted`}
               aria-label={`Notifications, ${unread} unread`}
             >
               <Bell className="size-4" />
@@ -147,7 +148,7 @@ function NavLinks({ links }: { links: NavItem[] }) {
             key={link.href}
             href={link.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-md px-2 py-1.5 text-sm ${active ? "bg-muted font-medium" : "hover:bg-muted"}`}
+            className={`${uiTokens.navLink} ${active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "hover:bg-muted"}`}
           >
             {link.label}
           </Link>
@@ -161,7 +162,7 @@ function MobileNav({ links }: { links: NavItem[] }) {
   return (
     <Sheet>
       <SheetTrigger
-        className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted md:hidden"
+        className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden"
         aria-label="Open navigation"
       >
         <Menu className="size-4" />
@@ -206,7 +207,7 @@ function ProfileDialog({
   return (
     <Dialog>
       <DialogTrigger
-        className="rounded-md px-2 py-1 text-sm hover:bg-muted"
+        className={`${uiTokens.navLink} hover:bg-muted`}
         aria-label="Profile"
       >
         {user.name}
@@ -266,7 +267,7 @@ function ChangePasswordDialog() {
 
   return (
     <Dialog>
-      <DialogTrigger className="rounded-md px-2 py-1 text-sm hover:bg-muted">
+      <DialogTrigger className={`${uiTokens.navLink} hover:bg-muted`}>
         Change password
       </DialogTrigger>
       <DialogContent>

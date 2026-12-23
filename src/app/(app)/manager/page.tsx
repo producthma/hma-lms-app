@@ -2,6 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Heatmap, StatTile, SyncLabel } from "@/components/dashboard/widgets";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionHeading } from "@/components/shared/section-heading";
+import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { managerDashboard } from "@/server/services/dashboard.service";
 
@@ -14,10 +17,13 @@ export default async function ManagerDashboardPage() {
   }
   const data = await managerDashboard(actor, {});
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">Team dashboard</h1>
+    <section className={uiTokens.page}>
+      <PageHeader title="Team dashboard" />
       <SyncLabel lastSyncedAt={data.banner.lastSyncedAt} stale={data.banner.stale} />
-      <Heatmap kpis={data.heatmap.kpis} rows={data.heatmap.rows} />
+      <div className="space-y-2">
+        <SectionHeading>Heatmap</SectionHeading>
+        <Heatmap kpis={data.heatmap.kpis} rows={data.heatmap.rows} />
+      </div>
       <div className="grid gap-3 md:grid-cols-3">
         <StatTile label="Assigned" value={data.tiles.assigned} />
         <StatTile label="In progress" value={data.tiles.inProgress} />
@@ -27,7 +33,7 @@ export default async function ManagerDashboardPage() {
         <StatTile label="Failed" value={data.tiles.failed} />
       </div>
       <div className="space-y-2 text-sm">
-        <h2 className="text-lg font-medium">Action list</h2>
+        <SectionHeading>Action list</SectionHeading>
         <p>Overdue: {data.actions.overdue.length}</p>
         <p>Reviews: {data.actions.reviews.length}</p>
         <p>Failed: {data.actions.failed.length}</p>
@@ -35,7 +41,7 @@ export default async function ManagerDashboardPage() {
         <p>Overload: {data.actions.overload.map((item) => item.name).join(", ") || "none"}</p>
       </div>
       <div>
-        <h2 className="text-lg font-medium">Team impact</h2>
+        <SectionHeading>Team impact</SectionHeading>
         {data.impact.length === 0 ? <p className="text-sm text-muted-foreground">No impact records yet.</p> : null}
         <ul className="text-sm">
           {data.impact.map((item) => (
@@ -44,11 +50,11 @@ export default async function ManagerDashboardPage() {
         </ul>
       </div>
       <p className="text-sm">
-        <Link className="underline" href="/manager/kpis">KPI definitions</Link>
+        <Link className={uiTokens.link} href="/manager/kpis">KPI definitions</Link>
         {" · "}
-        <Link className="underline" href="/manager/assignments">Assignments</Link>
+        <Link className={uiTokens.link} href="/manager/assignments">Assignments</Link>
         {" · "}
-        <Link className="underline" href="/manager/reviews">Reviews</Link>
+        <Link className={uiTokens.link} href="/manager/reviews">Reviews</Link>
       </p>
     </section>
   );

@@ -1,55 +1,48 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { KpisBrowser } from "@/components/kpis/kpis-browser";
+import { PageHeader } from "@/components/shared/page-header";
+import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listKpis } from "@/server/services/kpi.service";
 
 export const instant = false;
 
-export default async function KpisPage() {
+export default async function KpisPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const actor = await getCurrentActor();
   if (!actor) {
     redirect("/login");
   }
+  const params = await searchParams;
+  const view = parseListView(text(params.view)) ?? "table";
   const kpis = await listKpis(actor, { status: "ACTIVE" });
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">My KPIs</h1>
-      <p className="text-sm text-muted-foreground">KPIs are maintained in the Google Sheet. Results are read-only.</p>
-      {kpis.length === 0 ? (
-        <p>Your department has no KPI results to show yet.</p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Target</TableHead>
-              <TableHead>Threshold</TableHead>
-              <TableHead>Frequency</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {kpis.map((kpi) => (
-              <TableRow key={kpi.id}>
-                <TableCell>
-                  <Link href={`/kpis/${kpi.id}`} className="underline">{kpi.name}</Link>
-                </TableCell>
-                <TableCell>{kpi.target} {kpi.unit}</TableCell>
-                <TableCell>{kpi.thresholdPct}%</TableCell>
-                <TableCell>{kpi.frequency}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+    <section className={uiTokens.page}>
+      <PageHeader
+        title="My KPIs"
+        description="KPIs are maintained in the Google Sheet. Results are read-only."
+      />
+      <KpisBrowser
+        view={view}
+        listId="my-kpis"
+        showStatus={false}
+        kpis={kpis.map((kpi) => ({
+          id: kpi.id,
+          name: kpi.name,
+          targetLabel: `${kpi.target} ${kpi.unit}`,
+          thresholdLabel: `${kpi.thresholdPct}%`,
+          frequency: kpi.frequency,
+          href: `/kpis/${kpi.id}`,
+        }))}
+      />
     </section>
   );
+}
+
+function text(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }

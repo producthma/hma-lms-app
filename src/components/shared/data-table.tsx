@@ -42,7 +42,7 @@ export function DataTable<T extends { id: string }>({
   }
   return (
     <div className={`${uiTokens.radius} overflow-x-auto border`}>
-      <table className="w-full min-w-[40rem] caption-bottom text-sm">
+      <table className="w-full min-w-[40rem] caption-bottom text-sm tabular-nums">
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 z-10 bg-background">
           <tr className="border-b">

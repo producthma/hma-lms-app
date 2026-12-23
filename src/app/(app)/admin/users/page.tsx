@@ -3,9 +3,12 @@ import { redirect } from "next/navigation";
 
 import { SendWelcomeButton } from "@/components/admin/welcome-actions";
 import { UsersTable } from "@/components/admin/users-table";
+import { NativeSelect } from "@/components/shared/native-select";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { listUsersSchema } from "@/schemas/users";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listUsers } from "@/server/services/user.service";
@@ -27,20 +30,18 @@ export default async function AdminUsersPage({
 
   const raw = await searchParams;
   const query = listUsersSchema.parse(firstValues(raw));
+  const view = parseListView(typeof raw.view === "string" ? raw.view : Array.isArray(raw.view) ? raw.view[0] : undefined) ?? "table";
   const result = await listUsers(actor, query);
 
   return (
-    <section className="space-y-4">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
-        <p className="text-sm text-muted-foreground">Data last synced at —</p>
-      </div>
-      <p className="rounded-md border bg-muted/40 p-3 text-sm">
+    <section className={uiTokens.page}>
+      <PageHeader title="Users" description="Data last synced at —" />
+      <p className={`${uiTokens.card} text-sm`}>
         Users are managed in the Google Sheet (Users tab). To remove someone,
         set their status to INACTIVE.
       </p>
       {result.pendingWelcomeCount > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+        <div className={`flex flex-wrap items-center justify-between gap-3 ${uiTokens.card}`}>
           <p>
             {result.pendingWelcomeCount}{" "}
             {result.pendingWelcomeCount === 1 ? "user is" : "users are"} waiting
@@ -50,36 +51,27 @@ export default async function AdminUsersPage({
         </div>
       ) : null}
       <form className="grid gap-3 md:grid-cols-4" method="get">
+        <input type="hidden" name="view" value={view} />
         <div className="space-y-1">
           <Label htmlFor="q">Search</Label>
           <Input id="q" name="q" defaultValue={query.q ?? ""} />
         </div>
         <div className="space-y-1">
           <Label htmlFor="role">Role</Label>
-          <select
-            id="role"
-            name="role"
-            defaultValue={query.role ?? ""}
-            className="h-8 w-full rounded-lg border bg-background px-2 text-sm"
-          >
+          <NativeSelect id="role" name="role" defaultValue={query.role ?? ""}>
             <option value="">Any</option>
             <option value="EMPLOYEE">Employee</option>
             <option value="MANAGER">Manager</option>
             <option value="ADMIN">Admin</option>
-          </select>
+          </NativeSelect>
         </div>
         <div className="space-y-1">
           <Label htmlFor="status">Status</Label>
-          <select
-            id="status"
-            name="status"
-            defaultValue={query.status ?? ""}
-            className="h-8 w-full rounded-lg border bg-background px-2 text-sm"
-          >
+          <NativeSelect id="status" name="status" defaultValue={query.status ?? ""}>
             <option value="">Active</option>
             <option value="ACTIVE">Active only</option>
             <option value="INACTIVE">Inactive</option>
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex items-end gap-2">
           <label className="flex items-center gap-2 text-sm">
@@ -91,17 +83,17 @@ export default async function AdminUsersPage({
             />
             Include inactive
           </label>
-          <Button type="submit">Filter</Button>
+          <Button type="submit" variant="primary">Filter</Button>
         </div>
       </form>
-      <UsersTable users={result.users} />
+      <UsersTable users={result.users} view={view} />
       <p className="text-sm text-muted-foreground">
         Page {result.meta.page} of{" "}
         {Math.max(1, Math.ceil(result.meta.total / result.meta.pageSize))} ({result.meta.total}{" "}
         users)
       </p>
       {query.page > 1 ? (
-        <Link href={`/admin/users?page=${query.page - 1}`}>Previous</Link>
+        <Link className={uiTokens.link} href={`/admin/users?page=${query.page - 1}`}>Previous</Link>
       ) : null}
     </section>
   );
