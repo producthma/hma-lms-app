@@ -18,6 +18,7 @@ This repo is meant to be built with **Cursor**. Everything the AI needs is in th
 | `docs/BUSINESS_RULES.md` | KPI scoring formulas, scores from the sheet, auto-assignment engine, assessments, user lifecycle, impact tracking, cron jobs | Writing any service logic. **Source of truth for behaviour** |
 | `docs/API_SPEC.md` | Every endpoint, role access, request/response shape | Building route handlers and API clients |
 | `docs/UI_SPEC.md` | Routes, screens, dashboard widgets, components, states | Building pages |
+| `docs/UI_GUIDE.md` | Heading, spacing, radius, button, table, card, and status standards | Styling pages and shared UI |
 | `docs/BUILD_PLAN.md` | Phased task checklist with acceptance criteria | Planning and tracking work |
 | `docs/RELEASE_MANAGEMENT.md` | Staging/production, releases, rollback, DB migration rules, upgrades, feature flags, backups | Planning go-live and every change after it |
 | `docs/TESTING.md` | Test strategy and the must-have test cases | Writing tests |

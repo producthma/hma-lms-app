@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { Card } from "@/components/shared/card-grid";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionHeading } from "@/components/shared/section-heading";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { EnrollButton } from "@/components/training/enroll-button";
+import { Button } from "@/components/ui/button";
+import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
 import { getPassPct } from "@/server/lib/settings";
@@ -25,26 +31,31 @@ export default async function LibraryCoursePage({
   }
   const { course, passPct } = loaded;
   return (
-    <section className="space-y-4">
+    <section className={uiTokens.page}>
       <Link href="/library" className="text-sm underline">
         Back to library
       </Link>
-      <h1 className="text-2xl font-semibold">{course.title}</h1>
-      <p className="text-sm text-muted-foreground">
-        {course.category} · {course.durationLabel}
-        {course.skillTags.length > 0 ? ` · ${course.skillTags.join(", ")}` : ""}
-      </p>
+      <PageHeader
+        title={course.title}
+        description={
+          <>
+            {course.category} · {course.durationLabel}
+            {course.skillTags.length > 0 ? ` · ${course.skillTags.join(", ")}` : ""}
+          </>
+        }
+        actions={<StatusBadge status={course.learnerStatus} />}
+      />
       {course.description ? <p>{course.description}</p> : null}
-      <div>
-        <h2 className="text-lg font-medium">Contents</h2>
+      <Card>
+        <SectionHeading>Contents</SectionHeading>
         <ol className="list-decimal pl-5">
           {course.contents.map((item) => (
             <li key={item.id}>{item.title}</li>
           ))}
         </ol>
-      </div>
-      <div>
-        <h2 className="text-lg font-medium">Assessment</h2>
+      </Card>
+      <Card>
+        <SectionHeading>Assessment</SectionHeading>
         {course.assessment ? (
           <p className="text-sm">
             {course.assessment.type}. Pass mark {passPct}%. Up to {course.assessment.maxAttempts} attempts.
@@ -53,9 +64,9 @@ export default async function LibraryCoursePage({
         ) : (
           <p className="text-sm">No assessment.</p>
         )}
-      </div>
-      <div>
-        <h2 className="text-lg font-medium">Supports KPIs</h2>
+      </Card>
+      <Card>
+        <SectionHeading>Supports KPIs</SectionHeading>
         {course.kpis.length === 0 ? (
           <p className="text-sm text-muted-foreground">None.</p>
         ) : (
@@ -65,11 +76,11 @@ export default async function LibraryCoursePage({
             ))}
           </ul>
         )}
-      </div>
+      </Card>
       {course.assignmentId ? (
-        <Link className="underline" href={`/training/${course.assignmentId}`}>
+        <Button variant="primary" nativeButton={false} render={<Link href={`/training/${course.assignmentId}`} />}>
           Continue
-        </Link>
+        </Button>
       ) : (
         <EnrollButton courseId={course.id} label={course.learnerStatus === "COMPLETED" ? "Enroll again" : "Enroll"} />
       )}
