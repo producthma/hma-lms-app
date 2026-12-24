@@ -14,7 +14,15 @@ export type ReviewRow = {
   submittedAt: string;
 };
 
-export function ReviewsBrowser({ rows, view }: { rows: ReviewRow[]; view: ListView }) {
+export function ReviewsBrowser({
+  rows,
+  view,
+  reviewBasePath = "/manager/reviews",
+}: {
+  rows: ReviewRow[];
+  view: ListView;
+  reviewBasePath?: string;
+}) {
   return (
     <div className="space-y-4">
       <ListToolbar title="Waiting submissions" listId="reviews" view={view} />
@@ -28,7 +36,7 @@ export function ReviewsBrowser({ rows, view }: { rows: ReviewRow[]; view: ListVi
               key: "employee",
               header: "Employee",
               cell: (row) => (
-                <Link className={uiTokens.link} href={`/manager/reviews/${row.id}`}>{row.employeeName}</Link>
+                <Link className={uiTokens.link} href={`${reviewBasePath}/${row.id}`}>{row.employeeName}</Link>
               ),
             },
             { key: "course", header: "Course", cell: (row) => row.courseTitle },
@@ -42,7 +50,7 @@ export function ReviewsBrowser({ rows, view }: { rows: ReviewRow[]; view: ListVi
           {rows.map((row) => (
             <Card key={row.id}>
               <CardTitle>
-                <Link className={uiTokens.link} href={`/manager/reviews/${row.id}`}>
+                <Link className={uiTokens.link} href={`${reviewBasePath}/${row.id}`}>
                   {row.employeeName}
                 </Link>
               </CardTitle>

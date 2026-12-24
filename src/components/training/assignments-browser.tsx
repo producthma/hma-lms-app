@@ -34,10 +34,12 @@ export function AssignmentsBrowser({
   rows,
   view,
   courses,
+  title = "Team assignments",
 }: {
   rows: AssignmentListRow[];
   view: ListView;
   courses: { id: string; title: string }[];
+  title?: string;
 }) {
   const [employeeId, setEmployeeId] = useState("");
   const [status, setStatus] = useState("");
@@ -103,10 +105,10 @@ export function AssignmentsBrowser({
           </NativeSelect>
         </div>
       </div>
-      <ListToolbar title="Team assignments" listId="assignments" view={view} />
+      <ListToolbar title={title} listId="assignments" view={view} />
       {view === "table" ? (
         <DataTable
-          caption="Team assignments"
+          caption={title}
           rows={filtered}
           emptyTitle="No assignments match these filters."
           emptyDescription="Assign training or clear a filter."
@@ -164,7 +166,7 @@ export function AssignmentsBrowser({
         />
       ) : filtered.length === 0 ? (
         <DataTable
-          caption="Team assignments"
+          caption={title}
           rows={[]}
           emptyTitle="No assignments match these filters."
           emptyDescription="Assign training or clear a filter."

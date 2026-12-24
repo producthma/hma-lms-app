@@ -247,7 +247,7 @@ Default period filter: last 90 days; presets 30/90/365 and custom range. All das
 
 | Action | Employee | Manager | Admin |
 |---|---|---|---|
-| View own KPIs/scores/assignments | ✔ | ✔ | ✔ |
+| View own KPIs/scores/assignments | ✔ | ✔ | n/a (admin accounts have no personal KPIs or training pages) |
 | View another user's data | ✘ | team only | ✔ |
 | View KPI definitions | own department | own department | all |
 | Create/edit KPIs, users, departments, courses, scores | ✘ (**sheet only**, nobody in the app) | ✘ | ✘ |
@@ -258,6 +258,8 @@ Default period filter: last 90 days; presets 30/90/365 and custom range. All das
 | View sync status/issues, run "Sync now", settings | ✘ | ✘ | ✔ |
 | Send / resend welcome emails | ✘ | ✘ | ✔ |
 | Org-wide dashboard and reports | ✘ | ✘ | ✔ |
+
+Admin accounts are admin-only. They have no personal dashboard, KPIs, training or library pages, and no department. A person who is both an admin and a manager or employee uses two accounts with different emails (email is unique), each with its own row in the Users tab.
 
 Implement every row as a unit-tested policy function. Route access is never decided by the client.
 

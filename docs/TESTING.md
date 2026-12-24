@@ -28,6 +28,11 @@ Every row in `docs/edge-cases.md` with status **Covered** or **Default** must ha
 - Only admins can run "Sync now" and read sync issues.
 - Deactivated user's existing session is rejected.
 - `/api/cron/daily` rejects missing/invalid secret.
+- ADMIN login lands on /admin.
+- Admin menu has no My KPIs, My Training, Library, Team Dashboard or Team.
+- Opening an employee-only page redirects to /admin.
+- GET /api/dashboard/employee returns 403 for ADMIN (EC-U13).
+- Managers and employees are unaffected.
 
 ### Sheet sync: organisation data
 - Valid fixture creates departments, users, department heads; no welcome email at sync; "Send welcome emails" sends a throttled email with a fresh token to every pending user and sets `welcomeSentAt`; a role change alerts all admins; second run with identical data → zero changes.

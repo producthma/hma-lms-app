@@ -25,6 +25,54 @@ test.describe("release flows", () => {
 test.describe("sheet to training", () => {
   test.skip(!testUrl, "DATABASE_URL_TEST is not set, so e2e is skipped and DATABASE_URL is not used");
 
+  test("ADMIN login lands on /admin", async ({ page }) => {
+    await signIn(page, "admin@example.com");
+    await expect(page).toHaveURL(/\/admin\/?$/);
+    await expect(page.getByRole("heading", { level: 1, name: /organisation dashboard/i })).toBeVisible();
+  });
+
+  test("admin menu has no My KPIs, My Training, Library, Team Dashboard or Team", async ({ page }) => {
+    await signIn(page, "admin@example.com");
+    const nav = page.getByRole("navigation", { name: /primary/i });
+    await expect(nav.getByRole("link", { name: /^org dashboard$/i })).toBeVisible();
+    await expect(nav.getByRole("link", { name: /^my kpis$/i })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: /^my training$/i })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: /^library$/i })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: /^team dashboard$/i })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: /^team$/i })).toHaveCount(0);
+  });
+
+  test("opening an employee-only page redirects to /admin", async ({ page }) => {
+    await signIn(page, "admin@example.com");
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/admin\/?$/);
+    await page.goto("/kpis");
+    await expect(page).toHaveURL(/\/admin\/?$/);
+    await page.goto("/training");
+    await expect(page).toHaveURL(/\/admin\/?$/);
+    await page.goto("/library");
+    await expect(page).toHaveURL(/\/admin\/?$/);
+    await page.goto("/manager");
+    await expect(page).toHaveURL(/\/admin\/?$/);
+  });
+
+  test("GET /api/dashboard/employee returns 403 for ADMIN (EC-U13)", async ({ page }) => {
+    await signIn(page, "admin@example.com");
+    const response = await page.request.get("/api/dashboard/employee");
+    expect(response.status()).toBe(403);
+  });
+
+  test("managers and employees are unaffected", async ({ page }) => {
+    await signIn(page, "sales.employee@example.com");
+    await expect(page).toHaveURL(/\/dashboard\/?$/);
+    await expect(page.getByRole("navigation", { name: /primary/i }).getByRole("link", { name: /^my kpis$/i })).toBeVisible();
+    await page.getByRole("button", { name: /sign out/i }).click();
+    await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
+    await signIn(page, "sales.manager@example.com");
+    await expect(page).toHaveURL(/\/manager\/?$/);
+    await expect(page.getByRole("navigation", { name: /primary/i }).getByRole("link", { name: /^team dashboard$/i })).toBeVisible();
+  });
+
   test("admin can open sync, users, and download issues after the fixture sync", async ({ page }) => {
     await signIn(page, "admin@example.com");
     await page.goto("/admin/sync");

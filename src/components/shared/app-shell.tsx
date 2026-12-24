@@ -8,6 +8,7 @@ import { Bell, LogOut, Menu } from "lucide-react";
 import type { Role } from "@prisma/client";
 
 import { ReleaseChrome, VersionFooter } from "@/components/shared/release-chrome";
+import { navFor, type NavItem } from "@/lib/nav";
 import { uiTokens } from "@/lib/ui-tokens";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,35 +27,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-
-type NavItem = { href: string; label: string };
-
-const everyone: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/kpis", label: "My KPIs" },
-  { href: "/training", label: "My Training" },
-  { href: "/library", label: "Library" },
-  { href: "/notifications", label: "Notifications" },
-];
-
-const managerLinks: NavItem[] = [
-  { href: "/manager", label: "Team Dashboard" },
-  { href: "/manager/team", label: "Team" },
-  { href: "/manager/kpis", label: "KPIs" },
-  { href: "/manager/assignments", label: "Assignments" },
-  { href: "/manager/reviews", label: "Reviews" },
-];
-
-const adminLinks: NavItem[] = [
-  { href: "/admin", label: "Org Dashboard" },
-  { href: "/admin/users", label: "Users" },
-  { href: "/admin/departments", label: "Departments" },
-  { href: "/admin/courses", label: "Courses" },
-  { href: "/admin/sync", label: "Sync" },
-  { href: "/admin/reports", label: "Reports" },
-  { href: "/admin/settings", label: "Settings" },
-  { href: "/admin/audit-log", label: "Audit Log" },
-];
 
 export function AppShell({
   children,
@@ -124,17 +96,6 @@ export function AppShell({
       </div>
     </div>
   );
-}
-
-function navFor(role: Role): NavItem[] {
-  const links = [...everyone];
-  if (role === "MANAGER" || role === "ADMIN") {
-    links.push(...managerLinks);
-  }
-  if (role === "ADMIN") {
-    links.push(...adminLinks);
-  }
-  return links;
 }
 
 function NavLinks({ links }: { links: NavItem[] }) {

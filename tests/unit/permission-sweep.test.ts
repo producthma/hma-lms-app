@@ -21,7 +21,7 @@ const sheetManaged = [
 ];
 
 const matrix: { file: string; employee: "allow" | "deny"; manager: "allow" | "deny"; admin: "allow" | "deny" }[] = [
-  { file: "dashboard/employee/route.ts", employee: "allow", manager: "allow", admin: "allow" },
+  { file: "dashboard/employee/route.ts", employee: "allow", manager: "allow", admin: "deny" },
   { file: "dashboard/manager/route.ts", employee: "deny", manager: "allow", admin: "allow" },
   { file: "dashboard/admin/route.ts", employee: "deny", manager: "deny", admin: "allow" },
   { file: "reports/[type]/route.ts", employee: "deny", manager: "deny", admin: "allow" },
@@ -90,6 +90,9 @@ function access(role: "EMPLOYEE" | "MANAGER" | "ADMIN", file: string): "allow" |
   }
   if (managerUp.includes(file)) {
     return role === "EMPLOYEE" ? "deny" : "allow";
+  }
+  if (file === "dashboard/employee/route.ts" && role === "ADMIN") {
+    return "deny";
   }
   return "allow";
 }

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { DepartmentsBrowser } from "@/components/admin/departments-browser";
 import { PageHeader } from "@/components/shared/page-header";
+import { syncedAtDescription } from "@/lib/synced-at";
 import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listDepartments } from "@/server/services/department.service";
@@ -26,7 +27,7 @@ export default async function DepartmentsPage({
 
   return (
     <section className={uiTokens.page}>
-      <PageHeader title="Departments" description="Data last synced at —" />
+      <PageHeader title="Departments" description={await syncedAtDescription()} />
       <p className={`${uiTokens.card} text-sm`}>
         Departments are managed in the Google Sheet.
       </p>

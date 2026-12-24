@@ -7,10 +7,12 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 ## 1. Global
 
 - **Layout:** left sidebar (collapsible on mobile into a drawer), top bar with page title, notification bell (unread badge), user menu (profile, change password, sign out).
-- **Navigation by role** (a manager sees employee items too; an admin sees everything):
-  - Everyone: Dashboard, My KPIs, My Training, Library, Notifications
-  - Manager adds: Team Dashboard, Team, KPIs (view), Assignments, Reviews
-  - Admin adds: Org Dashboard, Users (view), Departments (view), Courses (view), Sync, Reports, Settings, Audit Log
+- **Navigation by role:**
+  - Each role sees only its own menu. Admins do NOT get personal pages; if someone is also a manager or employee, they use a separate account for that.
+  - Employee: Dashboard, My KPIs, My Training, Library, Notifications.
+  - Manager: everything an employee sees, plus Team Dashboard, Team, KPIs (view), Assignments, Reviews.
+  - Admin (starts on Org Dashboard): Org Dashboard, Users, Departments, KPIs (view), Courses, Assignments (org-wide), Reviews (only submissions no manager can grade), Sync, Reports, Settings, Audit Log, Notifications (admin alerts such as failed syncs and role changes). No My KPIs, My Training, Library, Team Dashboard or Team.
+- **Landing page after login:** Employee -> /dashboard, Manager -> /manager, Admin -> /admin (Org Dashboard). An admin who opens an employee-only page is redirected to /admin.
 - **Status colours (consistent everywhere):** ON_TRACK green, AT_RISK amber, CRITICAL red; assignment statuses: Assigned (blue), In progress (indigo), Pending review (purple), Completed (green), Failed (red), Overdue (red outline badge), Removed/Cancelled (grey). Always pair colour with text/icon (accessibility).
 - **Every list page** has: search, filters, sort, pagination, empty state, loading skeleton, error state with retry.
 - **Confirmation dialogs** for destructive actions (remove assignment asks for reason; reset-attempts and swap-course show what will change).
@@ -25,22 +27,25 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 | Route | Role | Purpose |
 |---|---|---|
 | `/login`, `/forgot-password`, `/reset-password?token=` | public | Auth |
-| `/dashboard` | all | Employee dashboard (5.1) |
-| `/kpis` | all | My KPIs: list, per-KPI detail with trend |
-| `/training` | all | My training (assigned + self-enrolled), tabs by status |
-| `/training/[assignmentId]` | all | Course player: content list, progress, assessment launch |
-| `/assessments/[attemptId]` | all | Take quiz / submit assignment / view result |
-| `/library`, `/library/[courseId]` | all | Browse, filter, enroll |
+| `/dashboard` | E M | Employee dashboard (5.1) |
+| `/kpis` | E M | My KPIs: list, per-KPI detail with trend |
+| `/training` | E M | My training (assigned + self-enrolled), tabs by status |
+| `/training/[assignmentId]` | E M | Course player: content list, progress, assessment launch |
+| `/assessments/[attemptId]` | E M | Take quiz / submit assignment / view result |
+| `/library`, `/library/[courseId]` | E M | Browse, filter, enroll |
 | `/notifications` | all | Full list |
-| `/manager` | M A | Team dashboard (5.2) |
-| `/manager/team`, `/manager/team/[userId]` | M A | Team list; employee drill-down (their dashboard view + actions) |
-| `/manager/kpis`, `/manager/kpis/[id]` | M A | Read-only KPI definitions: target, threshold, rule, linked courses, exclusions, latest team results |
-| `/manager/assignments` | M A | Auto-assignment management (FR-19) |
-| `/manager/reviews` | M A | Submissions to grade |
-| `/admin` | A | Org dashboard (5.3) |
+| `/manager` | M | Team dashboard (5.2) |
+| `/manager/team`, `/manager/team/[userId]` | M | Team list; employee drill-down (their dashboard view + actions) |
+| `/manager/kpis`, `/manager/kpis/[id]` | M | Read-only KPI definitions: target, threshold, rule, linked courses, exclusions, latest team results |
+| `/manager/assignments` | M | Auto-assignment management (FR-19) |
+| `/manager/reviews` | M | Submissions to grade |
+| `/admin` | A | Org dashboard, the admin's home page (5.3) |
 | `/admin/users`, `/admin/users/[id]` | A | Read-only user list/detail, resend welcome email |
 | `/admin/departments` | A | Read-only departments + heads |
+| `/admin/kpis`, `/admin/kpis/[id]` | A | Read-only KPI definitions across all departments, with latest results by department |
 | `/admin/courses`, `/admin/courses/[id]` | A | Read-only course catalogue (all statuses), contents, quiz preview |
+| `/admin/assignments` | A | Org-wide assignment monitoring with the same row actions as managers, for support cases |
+| `/admin/reviews` | A | Only submissions that no manager can grade (the submitter is a manager with no manager, or the employee has no active manager) |
 | `/admin/sync`, `/admin/sync/[runId]` | A | Sync status, "Sync now", run history, issue table (5.3a below) |
 | `/admin/reports` | A | Report picker + filters + export |
 | `/admin/settings` | A | Pass mark, overload threshold, default deadline days, reminder days, timezone, sync safety stop |

@@ -7,6 +7,7 @@ import { DataTable } from "@/components/shared/data-table";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { syncedAtDescription } from "@/lib/synced-at";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
@@ -44,7 +45,7 @@ export default async function AdminUserPage({
       <BackLink href="/admin/users">Back to users</BackLink>
       <PageHeader
         title={user.name}
-        description="Data last synced at —"
+        description={await syncedAtDescription()}
         actions={<StatusBadge status={user.status} />}
       />
       <div className="grid gap-4 lg:grid-cols-2">

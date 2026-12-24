@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { syncedAtDescription } from "@/lib/synced-at";
 import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { listUsersSchema } from "@/schemas/users";
 import { getCurrentActor } from "@/server/auth/currentUser";
@@ -35,7 +36,7 @@ export default async function AdminUsersPage({
 
   return (
     <section className={uiTokens.page}>
-      <PageHeader title="Users" description="Data last synced at —" />
+      <PageHeader title="Users" description={await syncedAtDescription()} />
       <p className={`${uiTokens.card} text-sm`}>
         Users are managed in the Google Sheet (Users tab). To remove someone,
         set their status to INACTIVE.
