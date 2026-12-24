@@ -16,6 +16,7 @@ export type KpiListRow = {
   thresholdLabel: string;
   frequency: string;
   href: string;
+  departmentName?: string;
 };
 
 export function KpisBrowser({
@@ -23,11 +24,15 @@ export function KpisBrowser({
   view,
   listId,
   showStatus,
+  showDepartment = false,
+  emptyTitle = "Your department has no KPI results to show yet.",
 }: {
   kpis: KpiListRow[];
   view: ListView;
   listId: string;
   showStatus: boolean;
+  showDepartment?: boolean;
+  emptyTitle?: string;
 }) {
   return (
     <div className="space-y-4">
@@ -36,13 +41,16 @@ export function KpisBrowser({
         <DataTable
           caption="KPIs"
           rows={kpis}
-          emptyTitle="Your department has no KPI results to show yet."
+          emptyTitle={emptyTitle}
           columns={[
             {
               key: "name",
               header: "Name",
               cell: (kpi) => <Link href={kpi.href} className={uiTokens.link}>{kpi.name}</Link>,
             },
+            ...(showDepartment
+              ? [{ key: "department", header: "Department", cell: (kpi: KpiListRow) => kpi.departmentName ?? "—" }]
+              : []),
             ...(showStatus
               ? [{ key: "status", header: "Status", cell: (kpi: KpiListRow) => <StatusBadge status={kpi.status ?? ""} /> }]
               : []),
@@ -52,7 +60,7 @@ export function KpisBrowser({
           ]}
         />
       ) : kpis.length === 0 ? (
-        <DataTable caption="KPIs" rows={[]} emptyTitle="Your department has no KPI results to show yet." columns={[]} />
+        <DataTable caption="KPIs" rows={[]} emptyTitle={emptyTitle} columns={[]} />
       ) : (
         <CardGrid>
           {kpis.map((kpi) => (
@@ -60,6 +68,7 @@ export function KpisBrowser({
               <CardTitle>
                 <Link href={kpi.href} className={uiTokens.link}>{kpi.name}</Link>
               </CardTitle>
+              {showDepartment ? <p className="text-sm text-muted-foreground">{kpi.departmentName}</p> : null}
               {showStatus ? <StatusBadge status={kpi.status ?? ""} /> : null}
               <p className="text-sm tabular-nums">{kpi.targetLabel}</p>
               <p className="text-sm tabular-nums">{kpi.thresholdLabel} · {kpi.frequency}</p>

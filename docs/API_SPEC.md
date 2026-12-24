@@ -79,7 +79,7 @@ Course content items are **links** from the sheet; there is no content upload or
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
-| GET | `/dashboard/employee` | self | KPI summary with trends, my trainings, deadlines/overdue, history, impact, recommendations |
+| GET | `/dashboard/employee` | self (EMPLOYEE or MANAGER only; ADMIN gets 403) | KPI summary with trends, my trainings, deadlines/overdue, history, impact, recommendations |
 | GET | `/dashboard/employee/:userId` | M(team), A | Same payload for drill-down (manager sees the employee's view) |
 | GET | `/dashboard/manager` | M A(as manager via `managerId`) | Heatmap, training status counts, action list, overload warnings, team impact |
 | GET | `/dashboard/admin` | A | Org summary, KPI health by department, completion, overdue/failed, course performance, library usage |

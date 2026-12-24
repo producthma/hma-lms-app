@@ -52,7 +52,7 @@ export function EmployeeDashboard({
       <div className="space-y-3">
         <SectionHeading>KPIs</SectionHeading>
         {data.kpis.length === 0 ? (
-          <EmptyState title="No KPI scores yet" description="Your manager has not recorded scores." />
+          <EmptyState title="No KPI scores yet" description="No KPI results have been synced for you yet." />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {data.kpis.map((kpi) => (

@@ -5,6 +5,7 @@ import { SyncIssuesBrowser } from "@/components/admin/sync-issues-browser";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { syncedAtDescription } from "@/lib/synced-at";
 import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { getSyncRun, getSyncStatus, listSyncRuns } from "@/server/services/sheetSync/syncQueries";
@@ -36,7 +37,7 @@ export default async function SyncPage({
     <section className={uiTokens.page}>
       <PageHeader
         title="Sync"
-        description={`Data last synced at ${status.lastSyncedAt ? status.lastSyncedAt.toISOString() : "—"}`}
+        description={await syncedAtDescription(status.lastSyncedAt)}
       />
       {staging ? (
         <p className={`${uiTokens.radius} border border-warning-fg p-3 text-sm`}>STAGING environment. This sync does not use the production sheet.</p>

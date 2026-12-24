@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import type { Role } from "@prisma/client";
 
+import { homeFor } from "@/server/auth/home";
 import { routeDecision } from "@/server/auth/routeAccess";
 
 export async function proxy(request: NextRequest) {
@@ -30,7 +31,7 @@ export async function proxy(request: NextRequest) {
         { status: 403 },
       );
     }
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    return NextResponse.redirect(new URL(role === "ADMIN" ? homeFor(role) : "/dashboard", request.url));
   }
 
   const login = new URL("/login", request.url);

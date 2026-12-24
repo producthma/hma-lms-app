@@ -2,7 +2,9 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { formatSyncedAt } from "@/lib/format-sync";
 import { uiTokens } from "@/lib/ui-tokens";
+import { getTimezone } from "@/server/lib/settings";
 
 export { StatusBadge };
 
@@ -108,10 +110,12 @@ export function Heatmap({
   );
 }
 
-export function SyncLabel({ lastSyncedAt, stale }: { lastSyncedAt: string | null; stale: boolean }) {
+export async function SyncLabel({ lastSyncedAt, stale }: { lastSyncedAt: string | null; stale: boolean }) {
+  const timeZone = await getTimezone();
+  const when = lastSyncedAt ? formatSyncedAt(lastSyncedAt, timeZone) : "never";
   return (
     <div className="space-y-1 text-sm">
-      <p className="text-muted-foreground">Data last synced at {lastSyncedAt ?? "never"}.</p>
+      <p className="text-muted-foreground">Data last synced at {when}.</p>
       {stale ? <p className={`${uiTokens.radius} bg-warning-bg px-3 py-2 text-warning-fg`}>Sheet data is stale. The last sync is older than expected.</p> : null}
     </div>
   );

@@ -1,5 +1,7 @@
 import type { Role } from "@prisma/client";
 
+import { isEmployeeOnlyPath } from "@/server/auth/home";
+
 export type RouteDecision = "allow" | "login" | "forbidden" | "unauthenticated";
 
 const PUBLIC_PATHS = new Set(["/", "/login", "/forgot-password", "/reset-password"]);
@@ -21,7 +23,11 @@ export function routeDecision(input: {
     return "forbidden";
   }
 
-  if (isManagerPath(pathname) && role === "EMPLOYEE") {
+  if (isManagerPath(pathname) && role !== "MANAGER") {
+    return "forbidden";
+  }
+
+  if (role === "ADMIN" && isEmployeeOnlyPath(pathname)) {
     return "forbidden";
   }
 

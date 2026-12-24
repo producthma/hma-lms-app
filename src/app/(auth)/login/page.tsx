@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/shared/auth-card";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
+import { homeFor } from "@/server/auth/home";
 
 import { LoginForm } from "./login-form";
 
@@ -16,7 +17,7 @@ export default async function LoginPage({
 }) {
   const actor = await getCurrentActor();
   if (actor) {
-    redirect("/dashboard");
+    redirect(homeFor(actor.role));
   }
   const params = await searchParams;
   const callbackUrl =
@@ -24,7 +25,7 @@ export default async function LoginPage({
     params.callbackUrl.startsWith("/") &&
     !params.callbackUrl.startsWith("//")
       ? params.callbackUrl
-      : "/dashboard";
+      : "";
 
   return (
     <AuthCard title="Sign in" description="KPI-Linked Training & Performance Tool">

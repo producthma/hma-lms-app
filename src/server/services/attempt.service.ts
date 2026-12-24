@@ -140,7 +140,14 @@ export async function listReviews(actor: Actor) {
   const rows = await prisma.assessmentAttempt.findMany({
     where: {
       status: "SUBMITTED",
-      assignment: actor.role === "ADMIN" ? undefined : { user: { managerId: actor.id } },
+      assignment:
+        actor.role === "ADMIN"
+          ? {
+              user: {
+                OR: [{ managerId: null }, { manager: { status: { not: "ACTIVE" } } }],
+              },
+            }
+          : { user: { managerId: actor.id } },
     },
     include: {
       assignment: { include: { user: { select: { id: true, name: true } }, course: { select: { title: true } } } },

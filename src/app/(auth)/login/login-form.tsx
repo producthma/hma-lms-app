@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { signIn } from "next-auth/react";
+import { getSession, signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { landingPath } from "@/server/auth/home";
 
 export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const router = useRouter();
@@ -29,11 +30,9 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       setMessage("Invalid email or password");
       return;
     }
-    const next =
-      callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
-        ? callbackUrl
-        : "/dashboard";
-    router.push(next);
+    const session = await getSession();
+    const role = session?.user?.role ?? "EMPLOYEE";
+    router.push(landingPath(role, callbackUrl || null));
     router.refresh();
   }
 

@@ -50,7 +50,7 @@ Unusual, risky and "what if" situations, with the expected behaviour. Use this w
 | EC-U10 | Employee reactivated | ACTIVE again; old assignments are **not** restored; KPIs resume | Covered |
 | EC-U11 | Results exist for an INACTIVE employee | Stored for history; **never trigger assignments or notifications** | Default |
 | EC-U12 | Manager with no manager above them | Their data is visible only to themselves and admins; their submissions are graded by admins | Default |
-| EC-U13 | Admin has no department | No KPIs; sees org-wide data | Default |
+| EC-U13 | Admin has no department and no personal pages | Admin accounts are admin-only: they land on the Org Dashboard, see only admin screens and are redirected away from employee pages. The same person uses a separate manager/employee account if needed | Covered (UI_SPEC section 1) |
 | EC-U14 | Employee whose manager is an ADMIN | Allowed (manager must be ACTIVE MANAGER or ADMIN) | Covered |
 | EC-U15 | A department has no employees or only the head | Dashboards show empty states; no division by zero | Default |
 | EC-U16 | Two people with the same name | Identified by email; names are display-only | Default |
@@ -210,6 +210,7 @@ Unusual, risky and "what if" situations, with the expected behaviour. Use this w
 | EC-X08 | Cron endpoint called without the secret | 401 | Covered |
 | EC-X09 | "Sync now" abused (spamming) | Admin only; 1 per minute | Covered |
 | EC-X10 | Personal-data erasure request | No automatic erasure in v1; handled as a documented manual database operation | Covered (BUSINESS_RULES §8) |
+| EC-X11 | A person is both an admin and a manager/employee | Needs two accounts with different emails (email is unique), two rows in the Users tab | Covered (BUSINESS_RULES section 12) |
 
 ## 12. Live changes and releases
 
