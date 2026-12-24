@@ -11,7 +11,7 @@ export async function listCatalogue(actor: Actor, status?: "DRAFT" | "PUBLISHED"
       include: {
         contents: { where: { active: true }, select: { id: true } },
         assessment: { select: { type: true } },
-        kpiMappings: { include: { kpi: { select: { name: true } } } },
+        kpiMappings: { include: { kpi: { select: { name: true, department: { select: { id: true, name: true } } } } } },
       },
       orderBy: { title: "asc" },
     }),
@@ -27,6 +27,7 @@ export async function listCatalogue(actor: Actor, status?: "DRAFT" | "PUBLISHED"
     contentCount: course.contents.length,
     assessmentType: course.assessment?.type ?? null,
     kpis: course.kpiMappings.map((link) => link.kpi.name),
+    departments: uniqueDepartments(course.kpiMappings.map((link) => link.kpi.department)),
     problem: problems.get(course.courseCode) ?? null,
   }));
 }
@@ -94,6 +95,16 @@ async function latestProblems(): Promise<Map<string, string>> {
     }
   }
   return problems;
+}
+
+function uniqueDepartments(departments: { id: string; name: string }[]) {
+  const seen = new Map<string, string>();
+  for (const department of departments) {
+    seen.set(department.id, department.name);
+  }
+  return [...seen.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((left, right) => left.name.localeCompare(right.name));
 }
 
 function assertAdmin(actor: Actor) {

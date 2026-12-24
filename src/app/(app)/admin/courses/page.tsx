@@ -21,11 +21,21 @@ export default async function AdminCoursesPage({
   }
   const params = await searchParams;
   const status = text(params.status);
+  const departmentId = text(params.departmentId);
   const view = parseListView(text(params.view)) ?? "table";
-  const courses = await listCatalogue(
-    actor,
-    status === "DRAFT" || status === "PUBLISHED" || status === "ARCHIVED" ? status : undefined,
-  );
+  const statusFilter =
+    status === "DRAFT" || status === "PUBLISHED" || status === "ARCHIVED" ? status : undefined;
+  const courses = await listCatalogue(actor);
+  const departments = uniqueDepartments(courses.flatMap((course) => course.departments));
+  const visible = courses.filter((course) => {
+    if (statusFilter && course.status !== statusFilter) {
+      return false;
+    }
+    if (departmentId && !course.departments.some((department) => department.id === departmentId)) {
+      return false;
+    }
+    return true;
+  });
   return (
     <section className={uiTokens.page}>
       <PageHeader
@@ -43,11 +53,20 @@ export default async function AdminCoursesPage({
             <option value="ARCHIVED">Archived</option>
           </NativeSelect>
         </div>
+        <div className="space-y-1">
+          <label className="text-sm" htmlFor="course-department">Department</label>
+          <NativeSelect id="course-department" className="w-auto" name="departmentId" defaultValue={departmentId}>
+            <option value="">All departments</option>
+            {departments.map((department) => (
+              <option key={department.id} value={department.id}>{department.name}</option>
+            ))}
+          </NativeSelect>
+        </div>
         <Button type="submit" variant="primary">Filter</Button>
       </form>
       <CoursesBrowser
         view={view}
-        courses={courses.map((course) => ({
+        courses={visible.map((course) => ({
           id: course.id,
           title: course.title,
           status: course.status,
@@ -59,6 +78,16 @@ export default async function AdminCoursesPage({
       />
     </section>
   );
+}
+
+function uniqueDepartments(departments: { id: string; name: string }[]) {
+  const seen = new Map<string, string>();
+  for (const department of departments) {
+    seen.set(department.id, department.name);
+  }
+  return [...seen.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((left, right) => left.name.localeCompare(right.name));
 }
 
 function text(value: string | string[] | undefined): string {
