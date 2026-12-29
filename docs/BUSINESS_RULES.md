@@ -159,9 +159,9 @@ Each assignment keeps its `source` and `triggeringKpiId` (FR-20).
 
 **Overdue (derived):** `deadline < now AND status IN (ASSIGNED, IN_PROGRESS)`. Overdue assignments can still be completed; completion after the deadline is shown as "Completed late" (derived `completedAt > deadline`).
 
-## 8. User lifecycle — FR-2, FR-2a to FR-2d (driven by the sheet)
+## 8. User lifecycle — FR-2, FR-2a to FR-2d
 
-Users are managed in the sheet's `Users` tab. There are no create/edit/delete user forms in the app. The Admin area shows users read-only and offers **Resend welcome email**.
+Admins can create and edit users and departments in the app. Sheet sync is still on, so the next sync can overwrite those edits until cutover. The Admin area also offers **Resend welcome email**. Departments are archived, not deleted, and keep their ids. A department head must be an active manager in that department.
 
 **Add (FR-2a):** a new row with a new `email` creates an ACTIVE user with no password and **does not email them yet**: welcome emails are **held until an admin sends them** (setting `welcomeEmailsMode`, default `HOLD`). On the Users page the admin presses **Send welcome emails** (all pending users, or selected ones); emails are sent throttled (default 20 per minute), each with a fresh set-password link valid 7 days from sending, and `User.welcomeSentAt` is recorded. "Pending" = ACTIVE, no password set, `welcomeSentAt` empty. Resending to one user is always possible. They automatically get their department's KPIs.
 - Validation (row error if violated): `EMPLOYEE` needs `department` and `managerEmail`; `MANAGER` needs `department`; email unique (case-insensitive); manager must be an ACTIVE `MANAGER`/`ADMIN`, normally the department head.
@@ -250,7 +250,8 @@ Default period filter: last 90 days; presets 30/90/365 and custom range. All das
 | View own KPIs/scores/assignments | ✔ | ✔ | n/a (admin accounts have no personal KPIs or training pages) |
 | View another user's data | ✘ | team only | ✔ |
 | View KPI definitions | own department | own department | all |
-| Create/edit KPIs, users, departments, courses, scores | ✘ (**sheet only**, nobody in the app) | ✘ | ✘ |
+| Create/edit users and departments | ✘ | ✘ | ✔ |
+| Create/edit KPIs, courses, scores | ✘ (**sheet only** in this slice) | ✘ | ✘ |
 | Edit the Google Sheet | by Google permissions | by Google permissions | by Google permissions |
 | Browse library, self-enroll, take assessments | ✔ | ✔ | ✔ |
 | Edit/remove assignments, reset attempts, add manual assignment | ✘ | team only | ✔ |
@@ -265,7 +266,7 @@ Implement every row as a unit-tested policy function. Route access is never deci
 
 ## 13. Audit log events
 
-`SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `COURSE_PUBLISHED_BY_SYNC`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `USER_CREATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`, `SYNC_RUN` (with summary), `SYNC_FORCED`. Sync-originated events have `actorId = null` (or the admin who clicked "Sync now" in `reason`). Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
+`SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `COURSE_PUBLISHED_BY_SYNC`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`, `SYNC_RUN` (with summary), `SYNC_FORCED`. In-app department and user writes store the admin as `actorId`. Sync-originated events have `actorId = null` (or the admin who clicked "Sync now" in `reason`). Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
 
 ## 14. Sheet sync
 

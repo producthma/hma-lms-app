@@ -1,6 +1,6 @@
 # Database Schema
 
-PostgreSQL via Prisma. **Organisation data, KPIs, courses and KPI results are loaded from a Google Sheet** (see `SHEET_SYNC.md`), so those tables are written only by the sync job and are read-only in the web app. Copy the schema below into `prisma/schema.prisma`, then run `prisma migrate dev`. Items under "Raw SQL" must be added to the migration manually.
+PostgreSQL via Prisma. Departments and users can be written by admins in the app. KPIs, courses and KPI results are still loaded from a Google Sheet (see `SHEET_SYNC.md`) and stay read-only in the web app. Until cutover, sync still overwrites department and user rows. Copy the schema below into `prisma/schema.prisma`, then run `prisma migrate dev`. Items under "Raw SQL" must be added to the migration manually.
 
 ```prisma
 generator client {
@@ -15,6 +15,7 @@ datasource db {
 // ───────── Enums ─────────
 enum Role            { EMPLOYEE MANAGER ADMIN }
 enum UserStatus      { ACTIVE INACTIVE }
+enum DepartmentStatus { ACTIVE ARCHIVED }
 enum KpiDirection    { HIGHER_IS_BETTER LOWER_IS_BETTER }
 enum KpiFrequency    { MONTHLY QUARTERLY }
 enum KpiStatus       { ACTIVE ARCHIVED }
@@ -55,14 +56,16 @@ enum NotificationType {
 
 // ───────── Organization ─────────
 model Department {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  managerId String?  @unique            // department head (a User with role MANAGER)
+  id        String           @id @default(cuid())
+  name      String           @unique
+  status    DepartmentStatus @default(ACTIVE)
+  managerId String?          @unique            // department head (a User with role MANAGER)
   manager   User?    @relation("DepartmentManager", fields: [managerId], references: [id])
   users     User[]   @relation("UserDepartment")
   kpis      Kpi[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  archivedAt DateTime?
 }
 
 model User {
@@ -444,7 +447,7 @@ WHERE status IN ('ASSIGNED', 'IN_PROGRESS', 'PENDING_REVIEW');
 
 - **Active assignment** = status in `ASSIGNED`, `IN_PROGRESS`, `PENDING_REVIEW`. **Overdue is derived**, not stored: `deadline < now AND status IN (ASSIGNED, IN_PROGRESS)`.
 - Score rows snapshot `target`, `threshold`, `direction`, `departmentId` at the time the score is first synced. Later KPI changes never rewrite history (FR-7, FR-2d).
-- Sheet-managed tables (`Department`, `User`, `Kpi`, `KpiExclusion`, `Course`, `CourseContent`, `Assessment`, `Question`, `KpiCourseMapping`, `KpiScore`) are written only by `sheetSync` services and the deactivation side effects. App-owned tables (`Assignment`, `ContentProgress`, `AssessmentAttempt`, `ImpactRecord`, `Notification`, `AuditLog`) are never touched by the sync apart from the cancellations described in `BUSINESS_RULES.md` §8.
+- `Department` and `User` can be written by admin services and by `sheetSync`. Until cutover, sync still overwrites those rows. `Kpi`, `KpiExclusion`, `Course`, `CourseContent`, `Assessment`, `Question`, `KpiCourseMapping` and `KpiScore` are still written only by `sheetSync` services and the deactivation side effects. App-owned tables (`Assignment`, `ContentProgress`, `AssessmentAttempt`, `ImpactRecord`, `Notification`, `AuditLog`) are never touched by the sync apart from the cancellations described in `BUSINESS_RULES.md` §8.
 - Employees removed from the org (status `INACTIVE` in the sheet) stay in the DB; all history is retained (FR-2b). Sync never hard-deletes anything.
 - Total attempts allowed = `Assessment.maxAttempts + Assignment.attemptsBonus`.
 

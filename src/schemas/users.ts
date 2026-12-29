@@ -46,4 +46,30 @@ export const sendWelcomeSchema = z.object({
   userIds: z.array(z.string().min(1)).optional(),
 });
 
+const optionalId = z.string().min(1).nullable().optional();
+const optionalText = z.string().trim().max(80).nullable().optional();
+
+export const createUserSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().email().max(200),
+  role: z.enum(["EMPLOYEE", "MANAGER", "ADMIN"]),
+  departmentId: optionalId,
+  managerId: optionalId,
+  jobTitle: optionalText,
+  employeeCode: optionalText,
+});
+
+export const updateUserSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  email: z.string().trim().email().max(200).optional(),
+  role: z.enum(["EMPLOYEE", "MANAGER", "ADMIN"]).optional(),
+  departmentId: optionalId,
+  managerId: optionalId,
+  jobTitle: optionalText,
+  employeeCode: optionalText,
+});
+
+export type CreateUserInput = z.infer<typeof createUserSchema>;
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+
 export type ListUsersQuery = z.infer<typeof listUsersSchema>;

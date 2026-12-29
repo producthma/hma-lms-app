@@ -24,7 +24,8 @@ Every row in `docs/edge-cases.md` with status **Covered** or **Default** must ha
 ### Authorization (API, every endpoint)
 - Employee cannot read another employee's scores/assignments (403/404).
 - Manager A cannot see or edit manager B's team, KPIs or assignments.
-- No role can create/update/delete users, departments, KPIs, courses or scores through the API (those routes do not exist).
+- Employees and managers cannot create or edit users or departments. KPI, course, and score write routes still do not exist.
+- Admin department and user writes keep ids, audit the admin, refuse a save that leaves no active admin, and cancel open assignments on deactivate.
 - Only admins can run "Sync now" and read sync issues.
 - Deactivated user's existing session is rejected.
 - `/api/cron/daily` rejects missing/invalid secret.

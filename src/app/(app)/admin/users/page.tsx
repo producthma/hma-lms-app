@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { SyncOverwriteBanner } from "@/components/admin/sync-overwrite-banner";
+import { UserCreateForm } from "@/components/admin/user-forms";
 import { SendWelcomeButton } from "@/components/admin/welcome-actions";
 import { UsersTable } from "@/components/admin/users-table";
 import { NativeSelect } from "@/components/shared/native-select";
@@ -12,7 +14,7 @@ import { syncedAtDescription } from "@/lib/synced-at";
 import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { listUsersSchema } from "@/schemas/users";
 import { getCurrentActor } from "@/server/auth/currentUser";
-import { listUsers } from "@/server/services/user.service";
+import { listOrgPickers, listUsers } from "@/server/services/user.service";
 
 export const instant = false;
 
@@ -32,15 +34,16 @@ export default async function AdminUsersPage({
   const raw = await searchParams;
   const query = listUsersSchema.parse(firstValues(raw));
   const view = parseListView(typeof raw.view === "string" ? raw.view : Array.isArray(raw.view) ? raw.view[0] : undefined) ?? "table";
-  const result = await listUsers(actor, query);
+  const [result, pickers] = await Promise.all([
+    listUsers(actor, query),
+    listOrgPickers(actor),
+  ]);
 
   return (
     <section className={uiTokens.page}>
       <PageHeader title="Users" description={await syncedAtDescription()} />
-      <p className={`${uiTokens.card} text-sm`}>
-        Users are managed in the Google Sheet (Users tab). To remove someone,
-        set their status to INACTIVE.
-      </p>
+      <SyncOverwriteBanner subject="Users" />
+      <UserCreateForm departments={pickers.departments} managers={pickers.managers} />
       {result.pendingWelcomeCount > 0 ? (
         <div className={`flex flex-wrap items-center justify-between gap-3 ${uiTokens.card}`}>
           <p>

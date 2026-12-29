@@ -18,6 +18,10 @@ enum UserStatus {
   ACTIVE
   INACTIVE
 }
+enum DepartmentStatus {
+  ACTIVE
+  ARCHIVED
+}
 enum KpiDirection {
   HIGHER_IS_BETTER
   LOWER_IS_BETTER
@@ -101,14 +105,16 @@ enum NotificationType {
 
 // ───────── Organization ─────────
 model Department {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  managerId String?  @unique            // department head (a User with role MANAGER)
-  manager   User?    @relation("DepartmentManager", fields: [managerId], references: [id])
-  users     User[]   @relation("UserDepartment")
+  id        String           @id @default(cuid())
+  name      String           @unique
+  status    DepartmentStatus @default(ACTIVE)
+  managerId String?          @unique            // department head (a User with role MANAGER)
+  manager   User?            @relation("DepartmentManager", fields: [managerId], references: [id])
+  users     User[]           @relation("UserDepartment")
   kpis      Kpi[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  archivedAt DateTime?
 }
 
 model User {
@@ -126,7 +132,7 @@ model User {
   reports            User[]     @relation("Reports")
   jobTitle           String?
   employeeCode       String?    @unique
-  // All fields above except passwordHash and emailNotifications are sheet-managed.
+  // passwordHash and emailNotifications stay app-owned. Org fields can be edited in the app; sheet sync still overwrites them until cutover.
   emailNotifications Boolean    @default(true)     // critical notifications ignore this
   lastSeenVersion    String?                       // for the "What's new" prompt
   welcomeSentAt      DateTime?                     // null = welcome email still pending (held until an admin sends it)
