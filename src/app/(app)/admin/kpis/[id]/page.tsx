@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
+import { KpiCourseLinksEditor, KpiEditor, KpiExclusionEditor } from "@/components/kpis/kpi-forms";
+import { KpiSyncBanner } from "@/components/kpis/kpi-sync-banner";
 import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
@@ -7,10 +9,11 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { syncedAtDescription } from "@/lib/synced-at";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
-import { getKpi } from "@/server/services/kpi.service";
+import { getKpi, listKpiEditOptions } from "@/server/services/kpi.service";
 import { kpiTeamResults } from "@/server/services/score.service";
 
 export const instant = false;
@@ -29,7 +32,7 @@ export default async function AdminKpiDetailPage({
   if (!loaded) {
     notFound();
   }
-  const { kpi, team } = loaded;
+  const { kpi, team, options } = loaded;
   const rows = team.map((row) => ({
     id: row.user.id,
     name: row.user.name,
@@ -43,9 +46,25 @@ export default async function AdminKpiDetailPage({
       <BackLink href="/admin/kpis">Back to KPIs</BackLink>
       <PageHeader
         title={kpi.name}
-        description={`${kpi.department.name}. Target ${kpi.target} ${kpi.unit}. Threshold ${kpi.thresholdPct}%. ${
-          kpi.direction === "HIGHER_IS_BETTER" ? "Higher is better." : "Lower is better."
-        } Training is considered after ${kpi.consecutiveCycles} cycle${kpi.consecutiveCycles === 1 ? "" : "s"} below threshold. Read-only.`}
+        description={`${kpi.department.name} · ${await syncedAtDescription()}`}
+      />
+      <KpiSyncBanner />
+      <KpiEditor
+        kpi={{
+          id: kpi.id,
+          name: kpi.name,
+          description: kpi.description,
+          unit: kpi.unit,
+          direction: kpi.direction,
+          target: kpi.target,
+          thresholdPct: kpi.thresholdPct,
+          frequency: kpi.frequency,
+          consecutiveCycles: kpi.consecutiveCycles,
+          deadlineDays: kpi.deadlineDays,
+          mandatory: kpi.mandatory,
+          status: kpi.status,
+          scoreCount: kpi.scoreCount,
+        }}
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -63,6 +82,13 @@ export default async function AdminKpiDetailPage({
               ))}
             </ul>
           )}
+          {kpi.status === "ACTIVE" ? (
+            <KpiCourseLinksEditor
+              kpiId={kpi.id}
+              courses={options.courses}
+              linkedCourseIds={kpi.courses.map((course) => course.id)}
+            />
+          ) : null}
         </Card>
         <Card>
           <SectionHeading>Exclusions</SectionHeading>
@@ -77,6 +103,13 @@ export default async function AdminKpiDetailPage({
               ))}
             </ul>
           )}
+          {kpi.status === "ACTIVE" ? (
+            <KpiExclusionEditor
+              kpiId={kpi.id}
+              people={options.people}
+              excludedIds={kpi.exclusions.map((user) => user.id)}
+            />
+          ) : null}
         </Card>
       </div>
       <div className="space-y-3">
@@ -106,8 +139,11 @@ export default async function AdminKpiDetailPage({
 async function loadKpi(actor: NonNullable<Awaited<ReturnType<typeof getCurrentActor>>>, id: string) {
   try {
     const kpi = await getKpi(actor, id);
-    const team = await kpiTeamResults(actor, id);
-    return { kpi, team };
+    const [team, options] = await Promise.all([
+      kpiTeamResults(actor, id),
+      listKpiEditOptions(actor, kpi.department.id),
+    ]);
+    return { kpi, team, options };
   } catch (error) {
     if (error instanceof AppError && (error.code === "NOT_FOUND" || error.code === "FORBIDDEN")) {
       return null;

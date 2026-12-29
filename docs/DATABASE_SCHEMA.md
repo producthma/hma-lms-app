@@ -1,6 +1,6 @@
 # Database Schema
 
-PostgreSQL via Prisma. Departments and users can be written by admins in the app. KPIs, courses and KPI results are still loaded from a Google Sheet (see `SHEET_SYNC.md`) and stay read-only in the web app. Until cutover, sync still overwrites department and user rows. Copy the schema below into `prisma/schema.prisma`, then run `prisma migrate dev`. Items under "Raw SQL" must be added to the migration manually.
+PostgreSQL via Prisma. Departments and users can be written by admins in the app. KPI definitions, exclusions, and course links can be written in the app. Courses and KPI results are still loaded from a Google Sheet (see `SHEET_SYNC.md`) and stay read-only in the web app. Until cutover, sync still overwrites department, user, and KPI rows. Copy the schema below into `prisma/schema.prisma`, then run `prisma migrate dev`. Items under "Raw SQL" must be added to the migration manually.
 
 ```prisma
 generator client {

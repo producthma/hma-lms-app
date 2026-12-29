@@ -164,7 +164,7 @@ model PasswordResetToken {
   @@index([userId])
 }
 
-// ───────── KPIs (sheet-managed) ─────────
+// ───────── KPIs (editable in the app; sheet sync can still overwrite) ─────────
 model Kpi {
   id            String       @id @default(cuid())
   departmentId  String
