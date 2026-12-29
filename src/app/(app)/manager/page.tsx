@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { Heatmap, StatTile, SyncLabel } from "@/components/dashboard/widgets";
+import { Heatmap, StatTile } from "@/components/dashboard/widgets";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeading } from "@/components/shared/section-heading";
@@ -20,7 +20,6 @@ export default async function ManagerDashboardPage() {
   return (
     <section className={uiTokens.page}>
       <PageHeader title="Team dashboard" />
-      <SyncLabel lastSyncedAt={data.banner.lastSyncedAt} stale={data.banner.stale} />
       <div className="space-y-2">
         <SectionHeading>Heatmap</SectionHeading>
         <Heatmap kpis={data.heatmap.kpis} rows={data.heatmap.rows} />

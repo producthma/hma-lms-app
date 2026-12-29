@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { SyncOverwriteBanner } from "@/components/admin/sync-overwrite-banner";
 import { UserCreateForm } from "@/components/admin/user-forms";
 import { SendWelcomeButton } from "@/components/admin/welcome-actions";
 import { UsersTable } from "@/components/admin/users-table";
@@ -10,7 +9,6 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { syncedAtDescription } from "@/lib/synced-at";
 import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { listUsersSchema } from "@/schemas/users";
 import { getCurrentActor } from "@/server/auth/currentUser";
@@ -41,8 +39,7 @@ export default async function AdminUsersPage({
 
   return (
     <section className={uiTokens.page}>
-      <PageHeader title="Users" description={await syncedAtDescription()} />
-      <SyncOverwriteBanner subject="Users" />
+      <PageHeader title="Users" />
       <UserCreateForm departments={pickers.departments} managers={pickers.managers} />
       {result.pendingWelcomeCount > 0 ? (
         <div className={`flex flex-wrap items-center justify-between gap-3 ${uiTokens.card}`}>

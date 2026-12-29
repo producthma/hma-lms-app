@@ -1,6 +1,6 @@
 # Google Sheets One-Way Sync
 
-The Google Sheet is still synced. Admins can create and edit departments, users, and courses in the app. Managers and admins can create and edit KPI definitions and exclusions, and admins can change KPI course links. Managers and admins can also enter and correct raw KPI results in the app. Sync is still on, so the next sync can overwrite those edits, including a confirmed result when the sheet has a different final value for the same employee, KPI, and cycle. Course sync still matches a course by course code, content by course code and position, and a question by course code and question number, so a reorder or a replaced question can be overwritten. The web app never writes to the sheet. Nobody enters a score percent; achievement and status are calculated from the raw result.
+Cutover on 2026-12-29: the app is the master for departments, users, KPIs, courses, and results. Sheet sync no longer applies, so those records are not overwritten. Existing records, scores, and training stay. Sync now and the stale-sheet banner are removed. The rest of this file is the earlier sync specification, kept as history. Recovery uses database backups, which replace the sheet. Nobody enters a score percent; achievement and status are calculated from the raw result.
 
 **What stays in the app only (never in the sheet):** assignments, content progress, quiz/submission attempts, grades, impact records, notifications, audit log, passwords, personal settings. Managers still edit assignments (deadline, remove, reset attempts) and grade submissions in the app.
 
@@ -157,7 +157,7 @@ runSync(trigger, actor?):
 ### Rules per entity
 
 - **Upsert by natural key** (users by email; departments by name; KPIs by department+name; courses by `courseCode`; content by courseCode+position; questions by courseCode+questionNo; scores by employee+KPI+cycle). A re-run with identical data changes nothing (idempotent).
-- **Sheet always wins** for fields the sync still writes. Departments, users, KPIs, course links, exclusions, courses, content, questions, and confirmed results can be edited in the app, and the next sync can overwrite those edits.
+- **Cutover:** sheet sync no longer applies. The app keeps the current departments, users, KPIs, courses, and results.
 - **Nothing is hard-deleted by sync.** A key that disappears from the sheet is reported as `MISSING_FROM_SHEET` in the sync summary and left untouched. Removal happens through `status`:
   - Users `INACTIVE` → deactivate flow from `BUSINESS_RULES.md` §8 (assignments cancelled, history kept, login blocked).
   - KPIs `ARCHIVED`, courses `ARCHIVED`.
@@ -204,7 +204,7 @@ runSync(trigger, actor?):
 - **Volume:** ~105 users × ~5 KPIs × 12 cycles ≈ 6–7k Actuals rows a year. A full read-and-compare each run is fast; no incremental sync is needed.
 - **API quotas:** one `batchGet` per run is far below Google's limits.
 - **Time to appear:** data changes appear in the app within one sync interval (default 10 minutes), or immediately after **Sync now**. The UI shows "Data last synced at ...".
-- **Disaster recovery:** the sheet is the master for its entities, so the database can be rebuilt from the sheet plus backups of app-owned data. Keep Google Sheet version history on.
+- **Disaster recovery:** database backups replace the sheet. Restore the backup. Do not rebuild departments, users, KPIs, courses, or results from the sheet.
 - **Testing:** use the fake `SheetReader` with fixtures per scenario (valid data, each issue code, idempotent re-run, mass-deactivation guard, changed score, disappearing row).
 
 ## 9. Who may edit the sheet (permissions)

@@ -1,8 +1,5 @@
 import type { Actor } from "@/server/auth/actor";
 import { prisma } from "@/server/lib/db";
-import { getSyncIntervalMinutes } from "@/server/lib/settings";
-
-import { syncIsStale } from "./runSync";
 
 export async function getSyncStatus(actor: Actor) {
   const latest = await prisma.syncRun.findFirst({
@@ -12,11 +9,9 @@ export async function getSyncStatus(actor: Actor) {
   if (actor.role !== "ADMIN") {
     return { lastSyncedAt };
   }
-  const interval = await getSyncIntervalMinutes();
   return {
     lastSyncedAt,
     status: latest?.status ?? null,
-    stale: syncIsStale(lastSyncedAt, interval),
     runId: latest?.id ?? null,
   };
 }

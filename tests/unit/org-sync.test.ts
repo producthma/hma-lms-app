@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { routeDecision } from "@/server/auth/routeAccess";
 import { buildBatchGetRequest, SHEETS_READONLY_SCOPE } from "@/server/services/sheetSync/googleSheetReader";
 import { planOrgSync } from "@/server/services/sheetSync/planOrgSync";
-import { syncIsStale } from "@/server/services/sheetSync/runSync";
+import { runSync } from "@/server/services/sheetSync/runSync";
 import type { DbUser } from "@/server/services/sheetSync/types";
 
 const headers = ["email", "name", "role", "department", "managerEmail", "jobTitle", "employeeCode", "status"];
@@ -352,9 +352,7 @@ describe("organisation sheet sync", () => {
     expect(request.valueRenderOption).toBe("UNFORMATTED_VALUE");
   });
 
-  it("EC-S21 stale sync is visible after three intervals", () => {
-    const now = new Date("2026-12-16T12:00:00Z");
-    expect(syncIsStale(new Date("2026-12-16T11:00:00Z"), 10, now)).toBe(true);
-    expect(syncIsStale(new Date("2026-12-16T11:40:00Z"), 10, now)).toBe(false);
+  it("sheet sync no longer applies", async () => {
+    await expect(runSync({ trigger: "MANUAL" })).resolves.toEqual({ stopped: true });
   });
 });

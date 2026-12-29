@@ -4,11 +4,11 @@ How the tool is changed safely **after** it is live with real users. Principle: 
 
 ## 1. Environments
 
-| Environment | Purpose | Data | Google Sheet |
-|---|---|---|---|
-| Local | Development | Fixture data | Fake `SheetReader` |
-| Staging | Test every change exactly like production | Copy of production structure with **anonymised or fake** data | A separate **test sheet** (own `GOOGLE_SHEET_ID`) |
-| Production | Real users | Real data | The real sheet |
+| Environment | Purpose | Data |
+|---|---|---|
+| Local | Development | Fixture data |
+| Staging | Test every change exactly like production | Copy of production structure with **anonymised or fake** data |
+| Production | Real users | Real data |
 
 - Each environment has its own database, secrets, `CRON_SECRET`, `NEXTAUTH_SECRET` and email settings. Staging must **never email real employees** (use a mail sink such as Mailpit/Mailtrap, or an allow-list of test addresses).
 - Staging shows a visible "STAGING" banner.
@@ -24,7 +24,7 @@ How the tool is changed safely **after** it is live with real users. Principle: 
 
 - Semantic versions: `MAJOR.MINOR.PATCH` (e.g. `1.0.0` launch; `1.1.0` new features; `1.0.1` bug fixes). Git tag per release.
 - `CHANGELOG.md` updated in every release (Added / Changed / Fixed / Removed) and a short plain-language **release note** for users.
-- The running version is visible: `APP_VERSION` env var shown in the footer and returned by `GET /api/health` together with DB connectivity and last sync status.
+- The running version is visible: `APP_VERSION` env var shown in the footer and returned by `GET /api/health` together with DB connectivity.
 
 ## 4. Changing existing features without disrupting users
 
@@ -35,8 +35,8 @@ How the tool is changed safely **after** it is live with real users. Principle: 
 5. After release, run the post-release checks (section 9) and watch errors for 30 minutes.
 
 **Changes that need no release at all**
-- KPIs, targets, users, courses, quiz questions, links and results: edit the Google Sheet (picked up by the next sync).
-- Pass mark, overload threshold, reminder days, timezone, sync safety stop: admin Settings page (audited).
+- KPIs, targets, users, courses, quiz questions, links and results: edit them in the app.
+- Pass mark, overload threshold, reminder days, timezone: admin Settings page (audited).
 
 ## 5. Database changes on live data (expand and contract)
 
@@ -70,7 +70,7 @@ Rules for every Prisma migration once production has data:
 - [ ] Users informed if there will be any downtime (aim for none)
 
 **Release steps**
-1. Pause nothing manually: the sync and daily job are idempotent, so a short overlap is safe. If a migration is heavy, set `SYNC_PAUSED=true` for the duration (sync endpoint returns early).
+1. The daily job is idempotent, so a short overlap is safe. Sheet sync no longer applies.
 2. Back up the database.
 3. Run `prisma migrate deploy`.
 4. Deploy the tagged build (platform keeps the previous build available for instant rollback).
@@ -79,14 +79,14 @@ Rules for every Prisma migration once production has data:
 **Post-release checks (smoke test)**
 - `/api/health` returns OK with the new version and DB connected
 - Log in as employee, manager and admin; open each dashboard
-- Run **Sync now** on the Sync page and confirm SUCCESS with no new issues
+- Confirm Users, Departments, KPIs, Courses, and Results open and keep the existing records
 - Open one course and one assessment
 - Check the error dashboard/logs for new errors
 
 ## 8. Rollback and hotfix
 
 - **App rollback:** redeploy the previous tagged build (target: under 10 minutes). Because migrations are additive, the previous build still works with the new schema.
-- **Data rollback:** only if a migration or bug corrupted data: restore from the pre-release backup (point-in-time recovery if the host supports it). The sheet remains the master for sheet-managed data, so re-running a sync rebuilds those tables; app-owned data (assignments, attempts, grades, impact) comes from the backup.
+- **Data rollback:** only if a migration or bug corrupted data: restore from the pre-release backup (point-in-time recovery if the host supports it). Database backups replace the sheet.
 - **Hotfix:** branch from the production tag, fix, run the full test suite, test on staging, release with product-owner approval on a fast track, then merge back to `main`.
 - **Incident basics:** note what happened, impact, fix and prevention in `docs/INCIDENTS.md` after any production issue.
 
@@ -94,17 +94,13 @@ Rules for every Prisma migration once production has data:
 
 - **Dependencies** (Next.js, Prisma, libraries): reviewed monthly with automated PRs (Dependabot/Renovate); each batch tested on staging. Security patches are released as soon as tested.
 - **Runtime upgrades** (Node.js, PostgreSQL): planned maintenance with a staging rehearsal, a backup and a rollback plan. Stay on supported versions.
-- **Google Sheet structure changes** (the sync depends on tab and column names):
-  - Adding a column: safe (extra columns are ignored); add it to the sheet first, then release code that reads it.
-  - Renaming/removing a tab or column: treat as a release. Update the sync, test on the staging sheet first, then change the production sheet and deploy together.
-  - Header problems surface as `TAB_HEADER_MISSING` on the Sync page instead of silent failures.
-- **Data is preserved across versions:** users, scores, assignments, attempts, grades and history are never wiped by an upgrade; sync never deletes.
+- **Data is preserved across versions:** users, scores, assignments, attempts, grades and history are never wiped by an upgrade.
 
 ## 10. Backups and monitoring
 
 - Daily automated database backups, retained at least 30 days; extra snapshot before each release.
 - **Restore test** before go-live and every quarter (restore into staging and run the smoke test).
-- Monitoring: uptime check on `/api/health`, error tracking (e.g. Sentry), alerts when a sync is FAILED or older than 3 intervals (already built into the Sync banner and admin emails), and an alert if the daily job did not run.
+- Monitoring: uptime check on `/api/health`, error tracking (e.g. Sentry), and an alert if the daily job did not run.
 
 ## 11. Roles and approvals
 

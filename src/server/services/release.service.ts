@@ -11,14 +11,10 @@ export async function health() {
   } catch {
     db = false;
   }
-  const latest = db
-    ? await prisma.syncRun.findFirst({ orderBy: { startedAt: "desc" }, select: { status: true, finishedAt: true } })
-    : null;
   return {
     ok: db,
     version: appVersion(),
     db,
-    lastSync: latest ? { status: latest.status, finishedAt: latest.finishedAt } : null,
   };
 }
 

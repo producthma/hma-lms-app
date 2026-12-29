@@ -1,75 +1,16 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type AssessmentType, type ContentType, type CourseStatus } from "@prisma/client";
 import bcrypt from "bcrypt";
 
 import { settingDefaults, settingKeys } from "../src/server/lib/settings";
-import { MemorySheetReader } from "../src/server/services/sheetSync/memorySheetReader";
-import { runSync } from "../src/server/services/sheetSync/runSync";
 
 /**
- * Dev seed runs a fixture sheet through the real sync.
+ * Dev seed writes the fixture records directly.
  * Accounts that should be able to sign in then get DevPassword1.
  * sales.pending@example.com stays without a password.
  */
 const DEV_PASSWORD = "DevPassword1";
 
 const prisma = new PrismaClient();
-
-const fixture = {
-  Departments: [
-    ["name", "managerEmail"],
-    ["Sales", "sales.manager@example.com"],
-    ["Engineering", "eng.manager@example.com"],
-  ],
-  Users: [
-    ["email", "name", "role", "department", "managerEmail", "jobTitle", "employeeCode", "status"],
-    ["admin@example.com", "Avery Admin", "ADMIN", "", "", "", "A1", "ACTIVE"],
-    ["sales.manager@example.com", "Sam Sales", "MANAGER", "Sales", "", "Manager", "S1", "ACTIVE"],
-    ["eng.manager@example.com", "Eden Engineering", "MANAGER", "Engineering", "", "Manager", "E1", "ACTIVE"],
-    ["sales.employee@example.com", "Riley Sales", "EMPLOYEE", "Sales", "sales.manager@example.com", "", "S2", "ACTIVE"],
-    ["sales.pending@example.com", "Parker Pending", "EMPLOYEE", "Sales", "sales.manager@example.com", "", "S3", "ACTIVE"],
-    ["eng.employee@example.com", "Jordan Engineering", "EMPLOYEE", "Engineering", "eng.manager@example.com", "", "E2", "ACTIVE"],
-    ["former.employee@example.com", "Frankie Former", "EMPLOYEE", "Sales", "sales.manager@example.com", "", "S4", "INACTIVE"],
-  ],
-  KPIs: [
-    ["department", "kpiName", "unit", "direction", "target", "thresholdPct", "frequency", "status"],
-    ["Sales", "Calls", "count", "HIGHER_IS_BETTER", "100", "80", "MONTHLY", "ACTIVE"],
-  ],
-  Courses: [
-    ["courseCode", "title", "description", "category", "skillTags", "durationMinutes", "status", "assessmentType", "assessmentInstructions", "maxAttempts", "timeLimitMinutes"],
-    ["CS-101", "Objection handling", "How to answer a price objection.", "Sales", "closing;objections", "45", "PUBLISHED", "QUIZ", "", "3", ""],
-    ["CS-102", "Discovery calls", "Write a discovery summary.", "Sales", "discovery", "30", "PUBLISHED", "SUBMISSION", "Submit a call summary.", "3", ""],
-    ["CS-103", "Coaching notes", "Still being written.", "Sales", "coaching", "20", "DRAFT", "QUIZ", "", "3", ""],
-    ["CS-104", "Old playbook", "Kept for people already enrolled.", "Sales", "playbook", "15", "ARCHIVED", "QUIZ", "", "3", ""],
-    ["CS-105", "Product demo", "Watch the launch film.", "Product", "demo", "12", "PUBLISHED", "SUBMISSION", "Describe the demo.", "3", ""],
-    ["CS-106", "Drive policy", "Read the shared policy.", "Compliance", "policy", "10", "PUBLISHED", "SUBMISSION", "Confirm you read it.", "3", ""],
-    ["CS-107", "Field article", "Open the article.", "Product", "research", "8", "PUBLISHED", "SUBMISSION", "Note one idea.", "3", ""],
-    ["CS-108", "Pricing quiz", "Check pricing rules.", "Sales", "pricing", "20", "PUBLISHED", "QUIZ", "", "3", "15"],
-    ["CS-109", "Pipeline basics 🚀", "A short start.", "Onboarding", "pipeline", "0", "PUBLISHED", "SUBMISSION", "List your pipeline.", "3", ""],
-    ["CS-110", "Unfinished course", "Published in the sheet without content.", "Sales", "", "", "PUBLISHED", "QUIZ", "", "3", ""],
-  ],
-  CourseContent: [
-    ["courseCode", "position", "type", "title", "url"],
-    ["CS-101", "1", "VIDEO", "Opening", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"],
-    ["CS-102", "1", "DOCUMENT", "Call notes template", "https://example.com/discovery.pdf"],
-    ["CS-104", "1", "LINK", "Archived notes", "https://example.com/old"],
-    ["CS-105", "1", "VIDEO", "Launch film", "https://youtu.be/dQw4w9WgXcQ"],
-    ["CS-106", "1", "DOCUMENT", "Policy", "https://drive.google.com/file/d/policy123/view"],
-    ["CS-107", "1", "LINK", "Article", "https://example.com/article"],
-    ["CS-108", "1", "DOCUMENT", "Price list", "https://example.com/prices.pdf"],
-    ["CS-109", "1", "LINK", "Pipeline checklist", "https://example.com/pipeline"],
-  ],
-  QuizQuestions: [
-    ["courseCode", "questionNo", "question", "optionA", "optionB", "optionC", "correctOption", "points"],
-    ["CS-101", "1", "What comes first?", "Listen", "Discount", "Leave", "A", "1"],
-    ["CS-104", "1", "Where is the old playbook?", "Archive", "Inbox", "", "A", "1"],
-    ["CS-108", "1", "A discount needs what?", "Approval", "Nothing", "", "A", "1"],
-  ],
-  KpiCourseLinks: [
-    ["department", "kpiName", "courseCode"],
-    ["Sales", "Calls", "CS-101"],
-    ["Sales", "Calls", "CS-108"],
-  ],
-};
 
 async function main(): Promise<void> {
   for (const key of settingKeys) {
@@ -80,16 +21,347 @@ async function main(): Promise<void> {
     });
   }
 
-  await runSync({
-    trigger: "MANUAL",
-    reader: new MemorySheetReader(fixture),
-    force: true,
+  const sales = await upsertDepartment("Sales");
+  const engineering = await upsertDepartment("Engineering");
+
+  const admin = await upsertUser({
+    email: "admin@example.com",
+    name: "Avery Admin",
+    role: "ADMIN",
+    employeeCode: "A1",
+  });
+  const salesManager = await upsertUser({
+    email: "sales.manager@example.com",
+    name: "Sam Sales",
+    role: "MANAGER",
+    departmentId: sales.id,
+    jobTitle: "Manager",
+    employeeCode: "S1",
+  });
+  const engManager = await upsertUser({
+    email: "eng.manager@example.com",
+    name: "Eden Engineering",
+    role: "MANAGER",
+    departmentId: engineering.id,
+    jobTitle: "Manager",
+    employeeCode: "E1",
+  });
+  await prisma.department.update({ where: { id: sales.id }, data: { managerId: salesManager.id } });
+  await prisma.department.update({ where: { id: engineering.id }, data: { managerId: engManager.id } });
+
+  await upsertUser({
+    email: "sales.employee@example.com",
+    name: "Riley Sales",
+    role: "EMPLOYEE",
+    departmentId: sales.id,
+    managerId: salesManager.id,
+    employeeCode: "S2",
+  });
+  await upsertUser({
+    email: "sales.pending@example.com",
+    name: "Parker Pending",
+    role: "EMPLOYEE",
+    departmentId: sales.id,
+    managerId: salesManager.id,
+    employeeCode: "S3",
+  });
+  await upsertUser({
+    email: "eng.employee@example.com",
+    name: "Jordan Engineering",
+    role: "EMPLOYEE",
+    departmentId: engineering.id,
+    managerId: engManager.id,
+    employeeCode: "E2",
+  });
+  await upsertUser({
+    email: "former.employee@example.com",
+    name: "Frankie Former",
+    role: "EMPLOYEE",
+    departmentId: sales.id,
+    managerId: salesManager.id,
+    employeeCode: "S4",
+    status: "INACTIVE",
   });
 
+  const calls = await prisma.kpi.upsert({
+    where: { departmentId_name: { departmentId: sales.id, name: "Calls" } },
+    update: {},
+    create: {
+      departmentId: sales.id,
+      name: "Calls",
+      unit: "count",
+      direction: "HIGHER_IS_BETTER",
+      target: 100,
+      thresholdPct: 80,
+      frequency: "MONTHLY",
+      status: "ACTIVE",
+    },
+  });
+
+  const courses: {
+    courseCode: string;
+    title: string;
+    description: string;
+    category: string;
+    skillTags: string[];
+    durationMinutes: number;
+    status: CourseStatus;
+    assessmentType: AssessmentType;
+    instructions?: string;
+    timeLimitMinutes?: number;
+    content?: { type: ContentType; title: string; url: string };
+    question?: { text: string; options: { id: string; text: string }[]; correctOptionId: string };
+  }[] = [
+    {
+      courseCode: "CS-101",
+      title: "Objection handling",
+      description: "How to answer a price objection.",
+      category: "Sales",
+      skillTags: ["closing", "objections"],
+      durationMinutes: 45,
+      status: "PUBLISHED",
+      assessmentType: "QUIZ",
+      content: { type: "VIDEO", title: "Opening", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+      question: {
+        text: "What comes first?",
+        options: [
+          { id: "a", text: "Listen" },
+          { id: "b", text: "Discount" },
+          { id: "c", text: "Leave" },
+        ],
+        correctOptionId: "a",
+      },
+    },
+    {
+      courseCode: "CS-102",
+      title: "Discovery calls",
+      description: "Write a discovery summary.",
+      category: "Sales",
+      skillTags: ["discovery"],
+      durationMinutes: 30,
+      status: "PUBLISHED",
+      assessmentType: "SUBMISSION",
+      instructions: "Submit a call summary.",
+      content: { type: "DOCUMENT", title: "Call notes template", url: "https://example.com/discovery.pdf" },
+    },
+    {
+      courseCode: "CS-103",
+      title: "Coaching notes",
+      description: "Still being written.",
+      category: "Sales",
+      skillTags: ["coaching"],
+      durationMinutes: 20,
+      status: "DRAFT",
+      assessmentType: "QUIZ",
+    },
+    {
+      courseCode: "CS-104",
+      title: "Old playbook",
+      description: "Kept for people already enrolled.",
+      category: "Sales",
+      skillTags: ["playbook"],
+      durationMinutes: 15,
+      status: "ARCHIVED",
+      assessmentType: "QUIZ",
+      content: { type: "LINK", title: "Archived notes", url: "https://example.com/old" },
+      question: {
+        text: "Where is the old playbook?",
+        options: [
+          { id: "a", text: "Archive" },
+          { id: "b", text: "Inbox" },
+        ],
+        correctOptionId: "a",
+      },
+    },
+    {
+      courseCode: "CS-105",
+      title: "Product demo",
+      description: "Watch the launch film.",
+      category: "Product",
+      skillTags: ["demo"],
+      durationMinutes: 12,
+      status: "PUBLISHED",
+      assessmentType: "SUBMISSION",
+      instructions: "Describe the demo.",
+      content: { type: "VIDEO", title: "Launch film", url: "https://youtu.be/dQw4w9WgXcQ" },
+    },
+    {
+      courseCode: "CS-106",
+      title: "Drive policy",
+      description: "Read the shared policy.",
+      category: "Compliance",
+      skillTags: ["policy"],
+      durationMinutes: 10,
+      status: "PUBLISHED",
+      assessmentType: "SUBMISSION",
+      instructions: "Confirm you read it.",
+      content: { type: "DOCUMENT", title: "Policy", url: "https://drive.google.com/file/d/policy123/view" },
+    },
+    {
+      courseCode: "CS-107",
+      title: "Field article",
+      description: "Open the article.",
+      category: "Product",
+      skillTags: ["research"],
+      durationMinutes: 8,
+      status: "PUBLISHED",
+      assessmentType: "SUBMISSION",
+      instructions: "Note one idea.",
+      content: { type: "LINK", title: "Article", url: "https://example.com/article" },
+    },
+    {
+      courseCode: "CS-108",
+      title: "Pricing quiz",
+      description: "Check pricing rules.",
+      category: "Sales",
+      skillTags: ["pricing"],
+      durationMinutes: 20,
+      status: "PUBLISHED",
+      assessmentType: "QUIZ",
+      timeLimitMinutes: 15,
+      content: { type: "DOCUMENT", title: "Price list", url: "https://example.com/prices.pdf" },
+      question: {
+        text: "A discount needs what?",
+        options: [
+          { id: "a", text: "Approval" },
+          { id: "b", text: "Nothing" },
+        ],
+        correctOptionId: "a",
+      },
+    },
+    {
+      courseCode: "CS-109",
+      title: "Pipeline basics 🚀",
+      description: "A short start.",
+      category: "Onboarding",
+      skillTags: ["pipeline"],
+      durationMinutes: 0,
+      status: "PUBLISHED",
+      assessmentType: "SUBMISSION",
+      instructions: "List your pipeline.",
+      content: { type: "LINK", title: "Pipeline checklist", url: "https://example.com/pipeline" },
+    },
+    {
+      courseCode: "CS-110",
+      title: "Unfinished course",
+      description: "Published in the sheet without content.",
+      category: "Sales",
+      skillTags: [],
+      durationMinutes: 0,
+      status: "DRAFT",
+      assessmentType: "QUIZ",
+    },
+  ];
+
+  const courseIds = new Map<string, string>();
+  for (const course of courses) {
+    const saved = await prisma.course.upsert({
+      where: { courseCode: course.courseCode },
+      update: {},
+      create: {
+        courseCode: course.courseCode,
+        title: course.title,
+        description: course.description,
+        category: course.category,
+        skillTags: course.skillTags,
+        durationMinutes: course.durationMinutes,
+        status: course.status,
+      },
+    });
+    courseIds.set(course.courseCode, saved.id);
+    const assessment = await prisma.assessment.upsert({
+      where: { courseId: saved.id },
+      update: {},
+      create: {
+        courseId: saved.id,
+        type: course.assessmentType,
+        instructions: course.instructions ?? null,
+        maxAttempts: 3,
+        timeLimitMinutes: course.timeLimitMinutes ?? null,
+      },
+    });
+    if (course.content) {
+      await prisma.courseContent.upsert({
+        where: { courseId_position: { courseId: saved.id, position: 1 } },
+        update: {},
+        create: {
+          courseId: saved.id,
+          position: 1,
+          type: course.content.type,
+          title: course.content.title,
+          url: course.content.url,
+        },
+      });
+    }
+    if (course.question) {
+      await prisma.question.upsert({
+        where: { assessmentId_questionNo: { assessmentId: assessment.id, questionNo: 1 } },
+        update: {},
+        create: {
+          assessmentId: assessment.id,
+          questionNo: 1,
+          position: 1,
+          text: course.question.text,
+          options: course.question.options,
+          correctOptionId: course.question.correctOptionId,
+          points: 1,
+        },
+      });
+    }
+  }
+
+  for (const courseCode of ["CS-101", "CS-108"]) {
+    const courseId = courseIds.get(courseCode);
+    if (!courseId) {
+      continue;
+    }
+    await prisma.kpiCourseMapping.upsert({
+      where: { kpiId_courseId: { kpiId: calls.id, courseId } },
+      update: {},
+      create: { kpiId: calls.id, courseId },
+    });
+  }
+
+  void admin;
   const passwordHash = await bcrypt.hash(DEV_PASSWORD, 12);
   await prisma.user.updateMany({
     where: { email: { not: "sales.pending@example.com" } },
     data: { passwordHash, welcomeSentAt: new Date() },
+  });
+}
+
+async function upsertDepartment(name: string) {
+  return prisma.department.upsert({
+    where: { name },
+    update: {},
+    create: { name },
+  });
+}
+
+async function upsertUser(input: {
+  email: string;
+  name: string;
+  role: "ADMIN" | "MANAGER" | "EMPLOYEE";
+  departmentId?: string;
+  managerId?: string;
+  jobTitle?: string;
+  employeeCode: string;
+  status?: "ACTIVE" | "INACTIVE";
+}) {
+  return prisma.user.upsert({
+    where: { email: input.email },
+    update: {},
+    create: {
+      email: input.email,
+      name: input.name,
+      role: input.role,
+      status: input.status ?? "ACTIVE",
+      departmentId: input.departmentId ?? null,
+      managerId: input.managerId ?? null,
+      jobTitle: input.jobTitle ?? null,
+      employeeCode: input.employeeCode,
+      deactivatedAt: input.status === "INACTIVE" ? new Date() : null,
+    },
   });
 }
 

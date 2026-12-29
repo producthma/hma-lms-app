@@ -6,7 +6,6 @@ import {
   CourseContentEditor,
   CourseEditor,
 } from "@/components/courses/course-forms";
-import { CourseSyncBanner } from "@/components/courses/course-sync-banner";
 import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -14,7 +13,6 @@ import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { formatDuration } from "@/server/lib/courseRules";
-import { syncedAtDescription } from "@/lib/synced-at";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
@@ -42,10 +40,9 @@ export default async function AdminCoursePage({
       <BackLink href="/admin/courses">Back to courses</BackLink>
       <PageHeader
         title={course.title}
-        description={`${course.courseCode} · ${formatDuration(course.durationMinutes)} · ${await syncedAtDescription()}`}
+        description={`${course.courseCode} · ${formatDuration(course.durationMinutes)}`}
         actions={<StatusBadge status={course.status} />}
       />
-      <CourseSyncBanner />
       <CourseEditor course={course} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

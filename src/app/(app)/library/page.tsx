@@ -49,7 +49,7 @@ export default async function LibraryPage({
     <section className={uiTokens.page}>
       <PageHeader
         title="Library"
-        description="Published courses only. Courses are maintained in the Google Sheet."
+        description="Published courses only."
       />
       <form className="grid gap-3 md:grid-cols-3" method="get">
         <input type="hidden" name="view" value={view} />

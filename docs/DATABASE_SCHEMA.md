@@ -1,6 +1,6 @@
 # Database Schema
 
-PostgreSQL via Prisma. Departments and users can be written by admins in the app. KPI definitions, exclusions, and course links can be written in the app. Courses and KPI results are still loaded from a Google Sheet (see `SHEET_SYNC.md`) and stay read-only in the web app. Until cutover, sync still overwrites department, user, and KPI rows. Copy the schema below into `prisma/schema.prisma`, then run `prisma migrate dev`. Items under "Raw SQL" must be added to the migration manually.
+PostgreSQL via Prisma. Departments, users, KPIs, courses, and results are written in the app. Sheet sync no longer applies, so those rows are not overwritten. Existing score ids and history stay. Recovery uses database backups, which replace the sheet. Copy the schema below into `prisma/schema.prisma`, then run `prisma migrate dev`. Items under "Raw SQL" must be added to the migration manually.
 
 ```prisma
 generator client {
@@ -460,12 +460,12 @@ WHERE status IN ('ASSIGNED', 'IN_PROGRESS', 'PENDING_REVIEW');
 
 - **Active assignment** = status in `ASSIGNED`, `IN_PROGRESS`, `PENDING_REVIEW`. **Overdue is derived**, not stored: `deadline < now AND status IN (ASSIGNED, IN_PROGRESS)`.
 - Score rows snapshot `target`, `threshold`, `direction`, `departmentId` at the time the score is first synced. Later KPI changes never rewrite history (FR-7, FR-2d).
-- `Department`, `User`, `Kpi`, `KpiExclusion`, `KpiCourseMapping`, `Course`, `CourseContent`, `Assessment`, `Question`, and `KpiScore` can be written by app services and by `sheetSync`. Until cutover, sync still overwrites those rows. `KpiResultDraft` is written only by the app. App-owned tables (`Assignment`, `ContentProgress`, `AssessmentAttempt`, `ImpactRecord`, `Notification`, `AuditLog`) are never touched by the sync apart from the cancellations described in `BUSINESS_RULES.md` §8.
-- Employees removed from the org (status `INACTIVE` in the sheet) stay in the DB; all history is retained (FR-2b). Sync never hard-deletes anything.
+- `Department`, `User`, `Kpi`, `KpiExclusion`, `KpiCourseMapping`, `Course`, `CourseContent`, `Assessment`, `Question`, `KpiScore`, and `KpiResultDraft` are written by app services. Sheet sync no longer applies. Existing `SyncRun` and `SyncIssue` rows stay as history.
+- Employees set `INACTIVE` stay in the DB; all history is retained (FR-2b). The app never hard-deletes those records.
 - Total attempts allowed = `Assessment.maxAttempts + Assignment.attemptsBonus`.
 
 ## Seed and dev data
 
 - Settings defaults.
-- **Dev/test data comes through the same sync path:** `prisma/seed.ts` loads a fixture "sheet" (in-memory tabs, see `tests/fixtures/sheet/`) through the real `runSync` with a fake `SheetReader`, so seeding exercises the production code. Use a known dev password for seeded users (dev only).
+- **Dev/test data is written directly:** `prisma/seed.ts` creates the fixture departments, users, KPIs, and courses. Use a known dev password for seeded users (dev only).
 - Fixture contents: 7 placeholder departments (Sales, Marketing, Customer Support, Engineering, HR, Finance, Operations), 1 admin, 1 manager per department, ~3 employees each, 4 to 6 KPIs per department, 8 to 10 courses (quiz and submission types) linked to KPIs, and Actuals for the last 4 cycles with a mix of ON_TRACK / AT_RISK / CRITICAL results and one employee who ends up with 6+ active trainings (to test the overload warning).

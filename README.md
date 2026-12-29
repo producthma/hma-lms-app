@@ -1,7 +1,7 @@
 # KPI-Linked Training & Performance Tool
 
 Internal HR web app (~105 employees, 7+ departments) where **KPI scores drive training**.
-A **Google Sheet is the master** for users, departments, KPIs, courses and KPI results (one-way sync, read-only in the app). The app calculates scores from the raw results in the sheet. When a score falls below a KPI's threshold, the app **auto-assigns** the mapped courses. Employees complete the content and pass an assessment. Dashboards for employees, managers and admins show progress, gaps and before/after impact.
+The **app is the master** for users, departments, KPIs, courses and KPI results. Sheet sync no longer applies. The app calculates scores from the raw results entered in the app. When a score falls below a KPI's threshold, the app **auto-assigns** the mapped courses. Employees complete the content and pass an assessment. Dashboards for employees, managers and admins show progress, gaps and before/after impact.
 
 This repo is meant to be built with **Cursor**. Everything the AI needs is in this folder.
 
@@ -40,20 +40,18 @@ Next.js (App Router) + TypeScript, PostgreSQL + Prisma, NextAuth (credentials), 
 
 ## Decisions made on top of the PRD
 
-- **[Decision]** The Google Sheet is the master for departments, users, KPIs, courses, quiz questions, KPI→course links and KPI results. Sync is **one-way and read-only**; the app never writes to the sheet.
-- **[Decision]** **Nobody enters scores** in the app or the sheet. The sheet's `Actuals` tab holds the raw on-the-job result per employee, KPI and cycle; the app calculates achievement % and status. This replaces PRD FR-10, FR-11 and FR-13.
-- **[Decision]** KPIs are defined in the sheet's `KPIs` tab instead of in the app; managers/HR maintain it via Google Sheets permissions. KPI templates and in-app KPI forms are dropped.
+- **[Decision]** The app is the master for departments, users, KPIs, courses, quiz questions, KPI→course links and KPI results. Sheet sync no longer applies. Recovery uses database backups.
+- **[Decision]** **Nobody enters a score percent.** Managers and admins enter the raw result in the app; the app calculates achievement % and status. This replaces PRD FR-10, FR-11 and FR-13.
+- **[Decision]** KPIs are defined in the app. Managers maintain their own department, and admins maintain every department.
 - **[Decision]** Course content is links (YouTube, Drive, PDF URL). Employees click "Mark as viewed". Only submission files are uploaded in the app.
-- **[Decision]** Removing someone = `status INACTIVE` in the sheet. Sync never deletes data and has safety stops.
+- **[Decision]** Removing someone = `status INACTIVE` in the app. History is kept.
 - **[Decision]** Only scores below the KPI threshold (CRITICAL) auto-assign training; all mapped courses are assigned, no cap; overload warning at > 5 active.
-- **[Decision]** Timezone `Asia/Kolkata` (configurable); sync every 10 minutes plus "Sync now".
+- **[Decision]** Timezone `Asia/Kolkata` (configurable). Sheet sync no longer applies.
 - **[Decision]** Assessment unlocks after all content items are marked viewed.
 
 ## Open items
 
 All design questions are decided (see `docs/DECISIONS.md` and `docs/edge-cases.md`). What remains are tasks outside the docs:
 
-1. Prepare the real Google Sheet from the tab layouts in `docs/SHEET_SYNC.md`, with HR-only edit permissions (section 9).
-2. Load the existing course list, content links and quiz questions into the course tabs.
-3. HR sets `final = TRUE` on each month's results once checked; agree the monthly date by which HR finishes this.
-4. Set up staging, backups, monitoring and the release calendar (`docs/RELEASE_MANAGEMENT.md` section 12).
+1. Keep departments, users, KPIs, courses, and results in the app.
+2. Set up staging, backups, monitoring and the release calendar (`docs/RELEASE_MANAGEMENT.md` section 12). Recovery uses database backups.

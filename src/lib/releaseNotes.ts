@@ -7,7 +7,7 @@ export const releaseNotes: ReleaseNote[] = [
   {
     version: "1.0.0",
     notes: [
-      "Training is assigned from KPI results synced from the Google Sheet.",
+      "Training is assigned from confirmed KPI results.",
       "Admins can export reports, review the audit log, and change settings.",
       "The app shows the running version and a What's new note after each release.",
     ],

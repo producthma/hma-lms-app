@@ -132,7 +132,7 @@ model User {
   reports            User[]     @relation("Reports")
   jobTitle           String?
   employeeCode       String?    @unique
-  // passwordHash and emailNotifications stay app-owned. Org fields can be edited in the app; sheet sync still overwrites them until cutover.
+  // passwordHash and emailNotifications stay app-owned. Org fields are edited in the app.
   emailNotifications Boolean    @default(true)     // critical notifications ignore this
   lastSeenVersion    String?                       // for the "What's new" prompt
   welcomeSentAt      DateTime?                     // null = welcome email still pending (held until an admin sends it)
@@ -166,7 +166,7 @@ model PasswordResetToken {
   @@index([userId])
 }
 
-// ───────── KPIs (editable in the app; sheet sync can still overwrite) ─────────
+// ───────── KPIs (edited in the app) ─────────
 model Kpi {
   id            String       @id @default(cuid())
   departmentId  String
@@ -228,7 +228,7 @@ model KpiResultDraft {
   @@index([departmentId, cycleKey])
 }
 
-// Confirmed raw result. The app calculates achievement and status. Sheet sync can still overwrite the value.
+// Confirmed raw result. The app calculates achievement and status.
 model KpiScore {
   id               String      @id @default(cuid())
   kpiId            String
@@ -239,7 +239,7 @@ model KpiScore {
   cycleKey         String                         // "2026-12" (monthly) or "2026-Q4" (quarterly)
   cycleStart       DateTime
   cycleEnd         DateTime
-  value            Decimal     @db.Decimal(14, 4)   // raw result from the sheet
+  value            Decimal     @db.Decimal(14, 4)   // raw result
   targetAtTime     Decimal     @db.Decimal(14, 4)
   thresholdAtTime  Int
   directionAtTime  KpiDirection
@@ -262,7 +262,7 @@ model KpiScore {
 // ───────── Courses ─────────
 model Course {
   id              String       @id @default(cuid())
-  courseCode      String       @unique              // stable course key; sheet sync still matches on this code
+  courseCode      String       @unique              // stable course key
   title           String
   description     String?
   category        String
@@ -286,7 +286,7 @@ model CourseContent {
   course    Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
   type      ContentType
   title     String
-  url       String                       // link from the sheet (YouTube, Drive, PDF URL ...)
+  url       String                       // YouTube, Drive, PDF URL ...
   position  Int         @default(0)
   active    Boolean     @default(true)   // false when deactivated; the content id stays so viewed marks survive reordering
   progress  ContentProgress[]
@@ -308,8 +308,8 @@ model Question {
   id             String     @id @default(cuid())
   assessmentId   String
   assessment     Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
-  questionNo     Int                       // key from the sheet
-  active         Boolean    @default(true)  // false when the row disappears from the sheet
+  questionNo     Int                       // stable question number
+  active         Boolean    @default(true)  // false when the question is archived
   text           String
   options        Json                      // [{ "id": "a", "text": "..." }, ...]
   correctOptionId String                   // single correct option in v1

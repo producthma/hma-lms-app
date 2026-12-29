@@ -2,7 +2,7 @@
 
 Build in order. Each phase ends with a working, tested vertical slice. Tick boxes as you go. **Do not start a phase until the previous phase's acceptance checks pass.**
 
-Key idea: **Google Sheet = master data and KPI results (read-only in the app).** The app calculates scores, auto-assigns training, runs courses and assessments, and shows dashboards. See `SHEET_SYNC.md`.
+Key idea: **the app is the master for data and KPI results.** Sheet sync no longer applies. The app calculates scores, auto-assigns training, runs courses and assessments, and shows dashboards.
 
 Legend: **FR** = PRD requirement. "Done when" lists the acceptance checks.
 

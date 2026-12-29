@@ -73,11 +73,12 @@ test.describe("sheet to training", () => {
     await expect(page.getByRole("navigation", { name: /primary/i }).getByRole("link", { name: /^team dashboard$/i })).toBeVisible();
   });
 
-  test("admin can open sync, users, and download issues after the fixture sync", async ({ page }) => {
+  test("admin can open users and the stopped sync page", async ({ page }) => {
     await signIn(page, "admin@example.com");
     await page.goto("/admin/sync");
     await expect(page.getByRole("heading", { name: /sync/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /download csv/i })).toBeVisible();
+    await expect(page.getByText(/sheet sync no longer applies/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /sync now/i })).toHaveCount(0);
     await page.goto("/admin/users");
     await expect(page.getByRole("heading", { name: /users/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /send welcome emails/i })).toBeVisible();

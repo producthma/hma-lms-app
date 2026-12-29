@@ -29,7 +29,7 @@ Performance and learning are not connected.
 
 A single tool where **KPI results drive learning automatically**:
 
-1. KPI results are loaded from the organisation's Google Sheet.
+1. KPI results are entered in the app.
 2. The tool calculates how each employee is doing against target.
 3. When a result falls below its threshold, the tool **automatically assigns the linked training** to that employee.
 4. Employees complete the course in the tool and **pass an assessment** to count as done.
@@ -43,7 +43,7 @@ A single tool where **KPI results drive learning automatically**:
 - Give managers control over their team's training (edit, remove, add, grade) without extra admin work.
 - Give HR an organisation-wide view of KPI health, training completion and training impact.
 - Provide an open training library anyone can use for self-driven learning.
-- Keep Google Sheets as the place where the organisation's data is maintained, with no double entry.
+- Keep organisation data in the app. Database backups replace the sheet as the recovery copy.
 
 ## 6. Non-goals (version 1)
 
@@ -53,15 +53,15 @@ A single tool where **KPI results drive learning automatically**:
 - Hosting course videos or files (course content is links to existing material).
 - Native mobile apps (responsive web only).
 - Certificates, badges and learning paths (planned for later).
-- Entering or editing KPI scores inside the tool (results come from the sheet).
+- Entering a calculated score percent. People enter the raw result, and the app calculates achievement and status.
 
 ## 7. Scope in one view
 
 **In scope:** Google Sheets one-way sync (users, departments, KPIs, courses, quiz questions, KPI-to-course links, KPI results); automatic score calculation; automatic training assignment with manager overrides; training library with self-enrolment; in-app assessments (auto-graded quizzes and manager-graded submissions); impact tracking; notifications and reminders; employee, manager and admin dashboards; reports and audit log; roles and permissions.
 
 **Key product principles**
-1. **The sheet is the master for organisation data and KPI results; the tool never writes to it.**
-2. **Nobody enters scores in the tool.** People supply the raw result in the sheet; the tool calculates achievement and status.
+1. **The app is the master for organisation data and KPI results.** Sheet sync no longer applies.
+2. **Nobody enters a score percent.** People enter the raw result in the app; the tool calculates achievement and status.
 3. **Training completion is earned, not self-declared:** passing an assessment completes a course.
 4. **Managers stay in control:** automation proposes, managers can override.
 5. **History is never lost:** removing someone or archiving something keeps the record.
@@ -102,7 +102,7 @@ A single tool where **KPI results drive learning automatically**:
 | Sheet structure changes break the sync | Sync depends on tab and column names | Clear errors on the admin Sync page, staging sheet, documented change process |
 | Honour-system "Mark as viewed" for link-based content | Can't verify actual watching | Assessment is the real completion gate |
 | Too many assigned trainings overload people | No cap on auto-assignment | Overload warning for managers, deadline edits |
-| Anyone with sheet edit access can change data or roles | The sheet is the master | Tab-level permissions, audit and alerts for role changes |
+| Anyone with app access could change data or roles | The app is the master | Role checks, audit, and alerts for role changes |
 | Low adoption | Tool only helps if people use it | Pilot department first, "What's new" prompts, simple dashboards |
 
 ## 12. Related documents

@@ -15,12 +15,12 @@ Copy `.env.example`. Production and staging each need their own values.
 | `APP_TIMEZONE` | Default `Asia/Kolkata` |
 | `APP_ENV` | `local`, `staging`, or `production`. Staging shows a banner and does not email real users |
 | `APP_VERSION` | Shown in the footer and `GET /api/health` |
-| `SYNC_PAUSED` | `true` pauses sheet sync during a heavy migration |
+| `SYNC_PAUSED` | Unused after cutover. Sheet sync no longer applies |
 | `CRON_SECRET` | Bearer secret for cron routes |
 | `EMAIL_ALLOWLIST` | Comma-separated addresses that may receive email outside production |
 | `SMTP_*` | Production mail |
-| `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` | Read-only sheet access |
-| `SHEET_URL` | Optional link on the Sync page |
+| `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` | Unused after cutover. Sheet sync no longer applies |
+| `SHEET_URL` | Unused after cutover |
 | `STORAGE_DRIVER=s3` plus `S3_*` | Submission files. Vercel refuses local disk |
 | `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | Production seed only |
 
@@ -36,7 +36,7 @@ Take a database backup immediately before a production migration. Do not edit an
 
 ## Production seed
 
-The development seed (`npm run db:seed`) loads a fixture sheet and must not be run against production.
+The development seed (`npm run db:seed`) writes fixture records directly and must not be run against production.
 
 Production seed writes setting defaults and one admin:
 
@@ -44,28 +44,27 @@ Production seed writes setting defaults and one admin:
 ADMIN_EMAIL=admin@example.com ADMIN_NAME="HR Admin" ADMIN_PASSWORD=... npx tsx prisma/seed-production.ts
 ```
 
-Everyone else is created by the first sheet sync. Welcome emails stay held until an admin sends them.
+Everyone else is created in the app. Welcome emails stay held until an admin sends them.
 
 ## Backups
 
 - Daily automated backups, kept at least 30 days.
 - Extra snapshot before each production release.
 - Restore test before go-live and every quarter: restore into staging and run the smoke checks in `RELEASE_MANAGEMENT.md`.
-- Sheet-managed data can be rebuilt by running sync again. Assignments, attempts, grades, and impact come from the backup.
+- Database backups replace the sheet. Restore the backup for departments, users, KPIs, courses, results, assignments, attempts, grades, and impact.
 
 ## Cron schedules
 
 Call both with `Authorization: Bearer $CRON_SECRET`.
 
-- `POST /api/cron/sync` every 10 minutes.
 - `POST /api/cron/daily` once a day at 08:00 Asia/Kolkata (02:30 UTC).
+- `POST /api/cron/sync` may still be called. It returns that sheet sync is stopped and does not change records.
 
 ```bash
-curl -X POST "$APP_BASE_URL/api/cron/sync" -H "Authorization: Bearer $CRON_SECRET"
 curl -X POST "$APP_BASE_URL/api/cron/daily" -H "Authorization: Bearer $CRON_SECRET"
 ```
 
-On Vercel, point two cron jobs at those paths. A missing or wrong secret returns 401. `SYNC_PAUSED=true` makes sync return without starting a run.
+A missing or wrong secret returns 401.
 
 ## Storage
 
@@ -73,4 +72,4 @@ Submission files only. Set `STORAGE_DRIVER=s3` and the `S3_*` variables. Course 
 
 ## Health
 
-`GET /api/health` returns the version, database connectivity, and last sync status. Point the uptime check at this path.
+`GET /api/health` returns the version and database connectivity. Point the uptime check at this path.

@@ -1,7 +1,7 @@
 import type { Actor } from "@/server/auth/actor";
 import { AppError } from "@/server/lib/errors";
 import { prisma } from "@/server/lib/db";
-import { getOverloadWarnAt, getSyncIntervalMinutes } from "@/server/lib/settings";
+import { getOverloadWarnAt } from "@/server/lib/settings";
 import {
   averageBestScore,
   completionRate,
@@ -13,7 +13,6 @@ import {
 } from "@/server/lib/dashboardRules";
 import { impactDelta, overlapNote } from "@/server/lib/impactRules";
 import { canViewUser } from "@/server/policies/access";
-import { syncIsStale } from "@/server/services/sheetSync/runSync";
 
 export type DashboardFilters = {
   from?: Date;
@@ -21,20 +20,6 @@ export type DashboardFilters = {
   departmentId?: string;
   managerId?: string;
 };
-
-export async function syncBanner(now = new Date()) {
-  const last = await prisma.syncRun.findFirst({
-    where: { status: { in: ["SUCCESS", "PARTIAL", "FAILED"] } },
-    orderBy: { finishedAt: "desc" },
-    select: { finishedAt: true, status: true },
-  });
-  const interval = await getSyncIntervalMinutes();
-  return {
-    lastSyncedAt: last?.finishedAt?.toISOString() ?? null,
-    stale: syncIsStale(last?.finishedAt ?? null, interval, now),
-    status: last?.status ?? null,
-  };
-}
 
 export async function employeeDashboard(actor: Actor, userId = actor.id, now = new Date()) {
   const target = await prisma.user.findUnique({
@@ -44,7 +29,7 @@ export async function employeeDashboard(actor: Actor, userId = actor.id, now = n
   if (!target || !canViewUser(actor, target)) {
     throw new AppError("FORBIDDEN", "You cannot view this dashboard");
   }
-  const [kpis, scores, assignments, impacts, banner] = await Promise.all([
+  const [kpis, scores, assignments, impacts] = await Promise.all([
     target.departmentId
       ? prisma.kpi.findMany({
           where: { departmentId: target.departmentId, status: "ACTIVE", exclusions: { none: { userId: target.id } } },
@@ -70,7 +55,6 @@ export async function employeeDashboard(actor: Actor, userId = actor.id, now = n
       where: { userId: target.id },
       include: { kpi: { select: { name: true } }, assignment: { include: { course: { select: { title: true } } } } },
     }),
-    syncBanner(now),
   ]);
   const contentCounts = await prisma.courseContent.groupBy({
     by: ["courseId"],
@@ -84,7 +68,6 @@ export async function employeeDashboard(actor: Actor, userId = actor.id, now = n
   const week = new Date(now.getTime() + 7 * 86_400_000);
   return {
     user: { id: target.id, name: target.name, department: target.department?.name ?? null },
-    banner,
     kpis: kpis.map((kpi) => {
       const history = scores.filter((score) => score.kpiId === kpi.id);
       const latest = history[history.length - 1];
@@ -161,7 +144,7 @@ export async function managerDashboard(actor: Actor, filters: DashboardFilters, 
   });
   const userIds = users.map((user) => user.id);
   const departmentIds = [...new Set(users.map((user) => user.departmentId).filter((id): id is string => Boolean(id)))];
-  const [kpis, scores, assignments, attempts, impacts, banner, warnAt] = await Promise.all([
+  const [kpis, scores, assignments, attempts, impacts, warnAt] = await Promise.all([
     prisma.kpi.findMany({ where: { departmentId: { in: departmentIds }, status: "ACTIVE" }, orderBy: { name: "asc" } }),
     prisma.kpiScore.findMany({
       where: { userId: { in: userIds } },
@@ -180,7 +163,6 @@ export async function managerDashboard(actor: Actor, filters: DashboardFilters, 
       where: { userId: { in: userIds } },
       include: { kpi: { select: { name: true } }, assignment: { include: { course: { select: { title: true } }, user: { select: { name: true } } } } },
     }),
-    syncBanner(now),
     getOverloadWarnAt(),
   ]);
   const latest = latestScores(scores);
@@ -193,7 +175,6 @@ export async function managerDashboard(actor: Actor, filters: DashboardFilters, 
   const period = periodOf(filters, now);
   const activeCounts = countBy(assignments.filter((row) => isActive(row.status)).map((row) => row.userId));
   return {
-    banner,
     heatmap: {
       kpis: kpis.map((kpi) => ({ id: kpi.id, name: kpi.name })),
       rows: users.map((user) => ({
@@ -263,7 +244,7 @@ export async function adminDashboard(actor: Actor, filters: DashboardFilters, no
     select: { id: true, status: true, departmentId: true, department: { select: { name: true } } },
   });
   const userIds = users.map((user) => user.id);
-  const [assignments, scores, attempts, progress, banner] = await Promise.all([
+  const [assignments, scores, attempts, progress] = await Promise.all([
     prisma.assignment.findMany({
       where: { userId: { in: userIds } },
       include: { course: { select: { id: true, title: true } }, user: { select: { name: true, departmentId: true } } },
@@ -281,7 +262,6 @@ export async function adminDashboard(actor: Actor, filters: DashboardFilters, no
       by: ["contentId"],
       _count: { _all: true },
     }),
-    syncBanner(now),
   ]);
   const metricRows = assignments.map(toMetric);
   const latest = latestScores(scores.filter((score) => score.kpi.status === "ACTIVE"));
@@ -291,7 +271,6 @@ export async function adminDashboard(actor: Actor, filters: DashboardFilters, no
     select: { id: true, course: { select: { title: true } } },
   });
   return {
-    banner,
     tiles: {
       activeUsers: users.length,
       activeLearners: users.filter((user) => isActiveLearner({

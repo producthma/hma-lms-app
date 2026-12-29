@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
 
-import { SyncOverwriteBanner } from "@/components/admin/sync-overwrite-banner";
 import { UserEditForm } from "@/components/admin/user-forms";
 import { ResendWelcomeButton } from "@/components/admin/welcome-actions";
 import { BackLink } from "@/components/shared/back-link";
@@ -9,7 +8,6 @@ import { DataTable } from "@/components/shared/data-table";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { syncedAtDescription } from "@/lib/synced-at";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
@@ -48,10 +46,8 @@ export default async function AdminUserPage({
       <BackLink href="/admin/users">Back to users</BackLink>
       <PageHeader
         title={user.name}
-        description={await syncedAtDescription()}
         actions={<StatusBadge status={user.status} />}
       />
-      <SyncOverwriteBanner subject="This user" />
       <UserEditForm
         userId={user.id}
         status={user.status}
