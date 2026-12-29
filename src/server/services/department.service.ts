@@ -1,5 +1,6 @@
 import type { Actor } from "@/server/auth/actor";
 import { prisma } from "@/server/lib/db";
+import { isMissingDepartmentArchiveColumn } from "@/server/lib/departmentSchema";
 import { AppError } from "@/server/lib/errors";
 import {
   assertActiveManagerHead,
@@ -18,11 +19,28 @@ const departmentInclude = {
 
 export async function listDepartments(actor: Actor) {
   void actor;
-  const departments = await prisma.department.findMany({
-    orderBy: { name: "asc" },
-    include: departmentInclude,
-  });
-  return departments.map(toDepartmentDto);
+  try {
+    const departments = await prisma.department.findMany({
+      orderBy: { name: "asc" },
+      include: departmentInclude,
+    });
+    return departments.map(toDepartmentDto);
+  } catch (error) {
+    if (!isMissingDepartmentArchiveColumn(error)) {
+      throw error;
+    }
+    const departments = await prisma.department.findMany({
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        manager: { select: { id: true, name: true, email: true } },
+      },
+    });
+    return departments.map((department) =>
+      toDepartmentDto({ ...department, status: "ACTIVE" }),
+    );
+  }
 }
 
 export async function createDepartment(actor: Actor, input: CreateDepartmentInput) {

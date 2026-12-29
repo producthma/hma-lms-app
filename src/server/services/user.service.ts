@@ -4,6 +4,7 @@ import type { CreateUserInput, ListUsersQuery, UpdateUserInput } from "@/schemas
 import type { Actor } from "@/server/auth/actor";
 import { AppError } from "@/server/lib/errors";
 import { prisma } from "@/server/lib/db";
+import { isMissingDepartmentArchiveColumn } from "@/server/lib/departmentSchema";
 import {
   assertAssignableDepartment,
   assertAssignableManager,
@@ -120,19 +121,34 @@ export async function getUser(actor: Actor, id: string) {
 
 export async function listOrgPickers(actor: Actor) {
   assertAdmin(actor);
-  const [departments, managers] = await Promise.all([
-    prisma.department.findMany({
-      where: { status: "ACTIVE" },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
-    prisma.user.findMany({
-      where: { status: "ACTIVE", role: { in: ["MANAGER", "ADMIN"] } },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, email: true, role: true, departmentId: true },
-    }),
-  ]);
-  return { departments, managers };
+  const managerQuery = {
+    where: { status: "ACTIVE" as const, role: { in: ["MANAGER", "ADMIN"] as Role[] } },
+    orderBy: { name: "asc" as const },
+    select: { id: true, name: true, email: true, role: true, departmentId: true },
+  };
+  try {
+    const [departments, managers] = await Promise.all([
+      prisma.department.findMany({
+        where: { status: "ACTIVE" },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      }),
+      prisma.user.findMany(managerQuery),
+    ]);
+    return { departments, managers };
+  } catch (error) {
+    if (!isMissingDepartmentArchiveColumn(error)) {
+      throw error;
+    }
+    const [departments, managers] = await Promise.all([
+      prisma.department.findMany({
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      }),
+      prisma.user.findMany(managerQuery),
+    ]);
+    return { departments, managers };
+  }
 }
 
 export async function createUser(actor: Actor, input: CreateUserInput) {
