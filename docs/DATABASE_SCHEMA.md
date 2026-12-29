@@ -216,7 +216,7 @@ model CourseContent {
   title     String
   url       String                       // link from the sheet (YouTube, Drive, PDF URL ...)
   position  Int         @default(0)
-  active    Boolean     @default(true)   // false when the row disappears from the sheet (progress and history kept)
+  active    Boolean     @default(true)   // false when deactivated; the content id stays so viewed marks survive reordering
   progress  ContentProgress[]
   @@unique([courseId, position])
 }
@@ -447,7 +447,7 @@ WHERE status IN ('ASSIGNED', 'IN_PROGRESS', 'PENDING_REVIEW');
 
 - **Active assignment** = status in `ASSIGNED`, `IN_PROGRESS`, `PENDING_REVIEW`. **Overdue is derived**, not stored: `deadline < now AND status IN (ASSIGNED, IN_PROGRESS)`.
 - Score rows snapshot `target`, `threshold`, `direction`, `departmentId` at the time the score is first synced. Later KPI changes never rewrite history (FR-7, FR-2d).
-- `Department` and `User` can be written by admin services and by `sheetSync`. Until cutover, sync still overwrites those rows. `Kpi`, `KpiExclusion`, `Course`, `CourseContent`, `Assessment`, `Question`, `KpiCourseMapping` and `KpiScore` are still written only by `sheetSync` services and the deactivation side effects. App-owned tables (`Assignment`, `ContentProgress`, `AssessmentAttempt`, `ImpactRecord`, `Notification`, `AuditLog`) are never touched by the sync apart from the cancellations described in `BUSINESS_RULES.md` §8.
+- `Department`, `User`, `Kpi`, `KpiExclusion`, `KpiCourseMapping`, `Course`, `CourseContent`, `Assessment`, and `Question` can be written by app services and by `sheetSync`. Until cutover, sync still overwrites those rows. `KpiScore` is still written only by `sheetSync` services. App-owned tables (`Assignment`, `ContentProgress`, `AssessmentAttempt`, `ImpactRecord`, `Notification`, `AuditLog`) are never touched by the sync apart from the cancellations described in `BUSINESS_RULES.md` §8.
 - Employees removed from the org (status `INACTIVE` in the sheet) stay in the DB; all history is retained (FR-2b). Sync never hard-deletes anything.
 - Total attempts allowed = `Assessment.maxAttempts + Assignment.attemptsBonus`.
 

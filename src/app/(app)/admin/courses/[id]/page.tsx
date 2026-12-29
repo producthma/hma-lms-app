@@ -1,16 +1,24 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import {
+  CourseAssessmentEditor,
+  CourseContentEditor,
+  CourseEditor,
+} from "@/components/courses/course-forms";
+import { CourseSyncBanner } from "@/components/courses/course-sync-banner";
 import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { formatDuration } from "@/server/lib/courseRules";
+import { syncedAtDescription } from "@/lib/synced-at";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
-import { getCatalogueCourse } from "@/server/services/catalogue.service";
+import { getEditableCourse } from "@/server/services/course.service";
 
 export const instant = false;
 
@@ -28,34 +36,24 @@ export default async function AdminCoursePage({
   if (!course) {
     notFound();
   }
+  const locked = course.status === "ARCHIVED";
   return (
     <section className={uiTokens.page}>
       <BackLink href="/admin/courses">Back to courses</BackLink>
       <PageHeader
         title={course.title}
-        description={`${course.courseCode} · ${course.durationLabel}. Read-only.`}
+        description={`${course.courseCode} · ${formatDuration(course.durationMinutes)} · ${await syncedAtDescription()}`}
         actions={<StatusBadge status={course.status} />}
       />
-      {course.problem ? <p className="text-sm">Problems: {course.problem}</p> : null}
-      {course.description ? <p>{course.description}</p> : null}
+      <CourseSyncBanner />
+      <CourseEditor course={course} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <SectionHeading>Contents</SectionHeading>
           {course.contents.length === 0 ? (
-            <EmptyState title="No contents" description="This course has no content items." />
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {course.contents.map((item) => (
-                <li key={item.id}>
-                  {item.position}. {item.title} ({item.type}){" "}
-                  <a className={uiTokens.link} href={item.url} target="_blank" rel="noreferrer">
-                    {item.url}
-                  </a>
-                  {item.active ? "" : " · inactive"}
-                </li>
-              ))}
-            </ul>
-          )}
+            <EmptyState title="No contents" description="Add at least one content link before publishing." />
+          ) : null}
+          <CourseContentEditor courseId={course.id} contents={course.contents} locked={locked} />
         </Card>
         <Card>
           <SectionHeading>Mapped KPIs</SectionHeading>
@@ -65,7 +63,7 @@ export default async function AdminCoursePage({
             <ul className="space-y-2 text-sm">
               {course.kpis.map((kpi) => (
                 <li key={kpi.id}>
-                  <Link className={uiTokens.link} href={`/kpis/${kpi.id}`}>
+                  <Link className={uiTokens.link} href={`/admin/kpis/${kpi.id}`}>
                     {kpi.name}
                   </Link>
                 </li>
@@ -75,51 +73,16 @@ export default async function AdminCoursePage({
         </Card>
       </div>
       <Card>
-        <SectionHeading>Quiz preview</SectionHeading>
-        {course.assessment && course.assessment.questions.length > 0 ? (
-          <ul className="space-y-3 text-sm">
-            {course.assessment.questions.map((question) => (
-              <li key={question.id}>
-                <p>
-                  {question.questionNo}. {question.text}
-                  {question.active ? "" : " (inactive)"}
-                </p>
-                <ul className="list-disc pl-5">
-                  {optionsOf(question.options).map((option) => (
-                    <li key={option.id}>
-                      {option.id}. {option.text}
-                      {option.id === question.correctOptionId ? " (correct)" : ""}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        ) : course.assessment ? (
-          <EmptyState title="No questions yet" description="This assessment has no questions to preview." />
-        ) : (
-          <EmptyState title="No assessment" description="This course has no quiz or submission." />
-        )}
+        <SectionHeading>Assessment</SectionHeading>
+        <CourseAssessmentEditor courseId={course.id} assessment={course.assessment} locked={locked} />
       </Card>
     </section>
   );
 }
 
-function optionsOf(value: unknown): { id: string; text: string }[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.flatMap((option) => {
-    if (option && typeof option === "object" && "id" in option && "text" in option) {
-      return [{ id: String(option.id), text: String(option.text) }];
-    }
-    return [];
-  });
-}
-
 async function loadCourse(actor: NonNullable<Awaited<ReturnType<typeof getCurrentActor>>>, id: string) {
   try {
-    return await getCatalogueCourse(actor, id);
+    return await getEditableCourse(actor, id);
   } catch (error) {
     if (error instanceof AppError && (error.code === "NOT_FOUND" || error.code === "FORBIDDEN")) {
       return null;

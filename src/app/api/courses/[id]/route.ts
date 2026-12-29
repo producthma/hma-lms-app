@@ -1,11 +1,23 @@
+import { updateCourseSchema } from "@/schemas/courses";
 import { requireUser } from "@/server/auth/currentUser";
 import { handle, ok } from "@/server/lib/response";
 import { getCatalogueCourse } from "@/server/services/catalogue.service";
+import { getEditableCourse, updateCourse } from "@/server/services/course.service";
 
 type Context = { params: Promise<{ id: string }> };
 
 export const GET = handle<Context>(async (_request, context) => {
   const actor = await requireUser();
   const { id } = await context.params;
+  if (actor.role === "ADMIN") {
+    return ok(await getEditableCourse(actor, id));
+  }
   return ok(await getCatalogueCourse(actor, id));
+});
+
+export const PATCH = handle<Context>(async (request, context) => {
+  const actor = await requireUser();
+  const { id } = await context.params;
+  const body = updateCourseSchema.parse(await request.json());
+  return ok(await updateCourse(actor, id, body));
 });

@@ -1,9 +1,12 @@
 import { redirect } from "next/navigation";
 
 import { CoursesBrowser } from "@/components/admin/courses-browser";
+import { CourseCreateForm } from "@/components/courses/course-forms";
+import { CourseSyncBanner } from "@/components/courses/course-sync-banner";
 import { NativeSelect } from "@/components/shared/native-select";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { syncedAtDescription } from "@/lib/synced-at";
 import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listCatalogue } from "@/server/services/catalogue.service";
@@ -38,10 +41,9 @@ export default async function AdminCoursesPage({
   });
   return (
     <section className={uiTokens.page}>
-      <PageHeader
-        title="Courses"
-        description="Read-only catalogue. Courses are maintained in the Google Sheet."
-      />
+      <PageHeader title="Courses" description={await syncedAtDescription()} />
+      <CourseSyncBanner />
+      <CourseCreateForm />
       <form method="get" className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="view" value={view} />
         <div className="space-y-1">

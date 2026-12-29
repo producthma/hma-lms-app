@@ -1,6 +1,6 @@
 # UI Specification
 
-**Data note:** admins can create and edit departments and users in the app. Managers and admins can create and edit KPI definitions and exclusions. Admins can link and unlink KPI courses. Courses and scores still come from the Google Sheet and stay read-only in this slice. Sheet sync is still on, so the next sync can overwrite department, user, and KPI edits until cutover. Screens that show synced data still display a small "Data last synced at ..." label. Nobody enters a score percent.
+**Data note:** admins can create and edit departments, users, and courses in the app. Managers and admins can create and edit KPI definitions and exclusions. Admins can link and unlink KPI courses. Scores still come from the Google Sheet and stay read-only in this slice. Sheet sync is still on, so the next sync can overwrite department, user, KPI, and course edits until cutover. Screens that show synced data still display a small "Data last synced at ..." label. Nobody enters a score percent.
 
 Design goals: clean, dense-but-readable HR dashboard; works on desktop first and is usable on mobile browsers. Use shadcn/ui components, Tailwind, lucide icons, Recharts. Light theme required; dark mode optional.
 
@@ -43,7 +43,7 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 | `/admin/users`, `/admin/users/[id]` | A | User list/detail, create and edit, deactivate and reactivate, resend welcome email |
 | `/admin/departments` | A | Create, rename, set head, archive and restore departments |
 | `/admin/kpis`, `/admin/kpis/[id]` | A | Read-only KPI definitions across all departments, with latest results by department |
-| `/admin/courses`, `/admin/courses/[id]` | A | Read-only course catalogue (all statuses), contents, quiz preview |
+| `/admin/courses`, `/admin/courses/[id]` | A | Course catalogue and editor: draft, details, content links, quiz questions, publish, archive |
 | `/admin/assignments` | A | Org-wide assignment monitoring with the same row actions as managers, for support cases |
 | `/admin/reviews` | A | Only submissions that no manager can grade (the submitter is a manager with no manager, or the employee has no active manager) |
 | `/admin/sync`, `/admin/sync/[runId]` | A | Sync status, "Sync now", run history, issue table (5.3a below) |
@@ -123,8 +123,8 @@ Admins can create a department, rename it, set an active manager in that departm
 ### 5.2b KPIs (`/admin/kpis`)
 Admins can create and edit KPIs for every department, archive a KPI, link or unlink courses, and manage exclusions. Target, threshold, and rule changes apply only to later scores. Direction and frequency stay locked once scores exist. The page says sheet sync is still on, so the next sync can overwrite these edits. Results stay read-only.
 
-### 5.3 Courses (`/admin/courses`) — read-only
-Catalogue table with status filter, linked KPIs, content count, assessment type and a "problems" flag (e.g. stays DRAFT because it failed publish validation, with the reason). Detail: contents (links), quiz preview with questions/options (correct answer visible to admin), mapped KPIs.
+### 5.3 Courses (`/admin/courses`)
+Admins can create a draft, edit title, description, category, tags, and duration, add and edit content links and quiz questions, publish, and archive. Publish is refused until the course has content and a valid assessment. Archive keeps existing assignments. Content stays as links. The page says sheet sync is still on, so the next sync can overwrite these edits. Catalogue table keeps status and department filters, linked KPIs, content count, assessment type, and a problems flag. Detail shows mapped KPIs.
 
 ### 5.3a Sync (`/admin/sync`)
 - Header: last sync time, status (SUCCESS / PARTIAL / FAILED / RUNNING), duration, **Sync now** button (with "force" checkbox behind a confirmation that explains the safety stops).
