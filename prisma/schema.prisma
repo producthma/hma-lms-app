@@ -239,7 +239,7 @@ model KpiScore {
 // ───────── Courses ─────────
 model Course {
   id              String       @id @default(cuid())
-  courseCode      String       @unique              // key used by the sheet, e.g. "CS-101"
+  courseCode      String       @unique              // stable course key; sheet sync still matches on this code
   title           String
   description     String?
   category        String
@@ -265,7 +265,7 @@ model CourseContent {
   title     String
   url       String                       // link from the sheet (YouTube, Drive, PDF URL ...)
   position  Int         @default(0)
-  active    Boolean     @default(true)   // false when the row disappears from the sheet (progress and history kept)
+  active    Boolean     @default(true)   // false when deactivated; the content id stays so viewed marks survive reordering
   progress  ContentProgress[]
   @@unique([courseId, position])
 }

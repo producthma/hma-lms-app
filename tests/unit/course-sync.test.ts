@@ -240,11 +240,10 @@ describe("course sync", () => {
     expect(contentProgress(["a"], ["a", "b"])).toEqual({ viewed: 1, total: 2, progressPct: 50 });
   });
 
-  it("has no endpoint to edit a course", () => {
+  it("lets an admin create a course and keeps delete off the catalogue route", () => {
     expect(typeof courseRoutes.GET).toBe("function");
-    expect("POST" in courseRoutes).toBe(false);
+    expect("POST" in courseRoutes).toBe(true);
     expect("PUT" in courseRoutes).toBe(false);
-    expect("PATCH" in courseRoutes).toBe(false);
     expect("DELETE" in courseRoutes).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 # Business Rules
 
-This is the **source of truth for behaviour**. Admins can write departments and users in the app. Managers and admins can write KPI definitions and exclusions in the app, and admins can change KPI course links. Courses and KPI results still arrive from a Google Sheet via a one-way sync (`SHEET_SYNC.md`). Sheet sync is still on, so the next sync can overwrite in-app department, user, and KPI edits. **Nobody enters scores in the app or the sheet**: people supply raw results in the sheet's `Actuals` tab and the app calculates achievement and status. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
+This is the **source of truth for behaviour**. Admins can write departments, users, and courses in the app. Managers and admins can write KPI definitions and exclusions in the app, and admins can change KPI course links. KPI results still arrive from a Google Sheet via a one-way sync (`SHEET_SYNC.md`). Sheet sync is still on, so the next sync can overwrite in-app department, user, KPI, and course edits. **Nobody enters scores in the app or the sheet**: people supply raw results in the sheet's `Actuals` tab and the app calculates achievement and status. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
 
 ## 1. Cycles (`src/server/lib/cycles.ts`)
 
@@ -117,12 +117,14 @@ Each assignment keeps its `source` and `triggeringKpiId` (FR-20).
 
 ## 6. Library and self-enrollment — FR-21 to FR-25
 
-- Courses come from the sheet's `Courses`, `CourseContent` and `QuizQuestions` tabs and are **read-only in the app**. The library lists only `PUBLISHED` courses to everyone logged in; admins also see DRAFT/ARCHIVED in a read-only catalogue view.
+- Admins can create a draft course and edit its title, description, category, tags, duration, content links, assessment, and quiz questions in the app. Managers and employees only view published courses in the library. The library lists only `PUBLISHED` courses to everyone logged in; admins also see DRAFT/ARCHIVED in the catalogue.
 - Content items are **links** (YouTube, Google Drive, PDF URL, etc.), not uploaded files. The player embeds where possible (YouTube, Drive preview) and otherwise opens the link in a new tab. Because embedded content cannot be tracked, the employee clicks **Mark as viewed** per item.
 - **Self-enroll (FR-24):** creates `Assignment {source: SELF, deadline: null, mandatory: false}`. Blocked if an active assignment exists for that course (just open the existing one).
 - Archiving a course: existing active assignments continue; no new assignments or enrollments.
-- A course can only be PUBLISHED if it has **at least one content item and an assessment**. A QUIZ needs at least 1 active question; every question needs ≥ 2 options and a valid correct option. If a sheet row says `PUBLISHED` but fails this, the course stays `DRAFT` and the sync reports `COURSE_NOT_PUBLISHABLE`.
-- Changing quiz questions in the sheet later: questions are matched by `questionNo` and updated in place; removed rows become inactive. Attempts store the ids of the questions they served (`questionIds`) so past results stay valid.
+- A course can only be PUBLISHED if it has **at least one content item and an assessment**. A QUIZ needs at least 1 active question; every question needs ≥ 2 options and a valid correct option. If a sheet row says `PUBLISHED` but fails this, the course stays `DRAFT` and the sync reports `COURSE_NOT_PUBLISHABLE`. An in-app publish is refused for the same reasons. If a later edit removes the last content or valid assessment, a published course returns to `DRAFT`.
+- Content stays as links. Content ids stay stable when items are reordered, so viewed marks survive. Deactivating content keeps the id and progress.
+- Changing a quiz question that an attempt already served keeps the original question id and text for that attempt. The edited question is stored as a new question. Attempts store the ids of the questions they served (`questionIds`) so past and in-progress results stay valid.
+- Archive keeps the course id and existing assignments. Archive does not delete the course.
 - Course page shows "supports KPIs: ..." derived from `KpiCourseMapping` (**[Decision]** KPI names are visible to everyone because they are not sensitive; scores are).
 - Recommendations for the employee dashboard: published courses mapped to the employee's KPIs that are currently `AT_RISK` or `CRITICAL`, not already actively assigned, max 5.
 
@@ -251,7 +253,9 @@ Default period filter: last 90 days; presets 30/90/365 and custom range. All das
 | View another user's data | ✘ | team only | ✔ |
 | View KPI definitions | own department | own department | all |
 | Create/edit users and departments | ✘ | ✘ | ✔ |
-| Create/edit KPIs, courses, scores | ✘ (**sheet only** in this slice) | ✘ | ✘ |
+| Create/edit KPIs and exclusions | ✘ | own department | ✔ |
+| Create/edit courses | ✘ | ✘ | ✔ |
+| Enter KPI results | ✘ (**sheet only** in this slice) | ✘ | ✘ |
 | Edit the Google Sheet | by Google permissions | by Google permissions | by Google permissions |
 | Browse library, self-enroll, take assessments | ✔ | ✔ | ✔ |
 | Edit/remove assignments, reset attempts, add manual assignment | ✘ | team only | ✔ |
@@ -266,7 +270,7 @@ Implement every row as a unit-tested policy function. Route access is never deci
 
 ## 13. Audit log events
 
-`SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `COURSE_PUBLISHED_BY_SYNC`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`, `SYNC_RUN` (with summary), `SYNC_FORCED`. In-app department and user writes store the admin as `actorId`. Sync-originated events have `actorId = null` (or the admin who clicked "Sync now" in `reason`). Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
+`SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `KPI_CREATED`, `KPI_UPDATED`, `KPI_ARCHIVED`, `KPI_RESTORED`, `KPI_COURSE_LINKED`, `KPI_COURSE_UNLINKED`, `KPI_EXCLUSION_ADDED`, `KPI_EXCLUSION_REMOVED`, `COURSE_PUBLISHED_BY_SYNC`, `COURSE_CREATED`, `COURSE_UPDATED`, `COURSE_PUBLISHED`, `COURSE_ARCHIVED`, `COURSE_RESTORED`, `COURSE_CONTENT_ADDED`, `COURSE_CONTENT_UPDATED`, `COURSE_CONTENT_ARCHIVED`, `COURSE_ASSESSMENT_UPDATED`, `COURSE_QUESTION_ADDED`, `COURSE_QUESTION_UPDATED`, `COURSE_QUESTION_ARCHIVED`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`, `SYNC_RUN` (with summary), `SYNC_FORCED`. In-app department, user, KPI, and course writes store the human actor as `actorId`. Sync-originated events have `actorId = null` (or the admin who clicked "Sync now" in `reason`). Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
 
 ## 14. Sheet sync
 

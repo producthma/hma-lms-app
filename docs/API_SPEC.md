@@ -1,6 +1,6 @@
 # API Specification
 
-Base path `/api`. Admins can create and edit departments and users. Managers and admins can create and edit KPIs and exclusions. Admins can link and unlink KPI courses. **Courses and scores still come from the Google Sheet (`SHEET_SYNC.md`) and stay read-only.** There are no create/update/delete endpoints for courses or scores. Sheet sync is still on, so a later sync can overwrite department, user, and KPI writes. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
+Base path `/api`. Admins can create and edit departments, users, and courses. Managers and admins can create and edit KPIs and exclusions. Admins can link and unlink KPI courses. **Scores still come from the Google Sheet (`SHEET_SYNC.md`) and stay read-only.** There are no create/update/delete endpoints for scores. Sheet sync is still on, so a later sync can overwrite department, user, KPI, and course writes. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
 
 Every handler: authenticate → Zod-validate → call service → return envelope. Authorization lives in services/policies (see `BUSINESS_RULES.md` section 12).
 
@@ -60,10 +60,17 @@ There is **no** endpoint to create, edit or import scores.
 |---|---|---|---|
 | GET | `/library` | E M A | PUBLISHED only. Filters `q, category, skill, format, durationMax, kpiId, departmentId`, sort `title/newest/duration`. Each item includes the caller's own status (`NOT_STARTED/IN_PROGRESS/COMPLETED`) |
 | GET | `/library/:courseId` | E M A | Content list (titles, types and links), assessment summary (no answers), supported KPIs, caller's status |
-| GET | `/courses` | A | Read-only catalogue, all statuses (from the sheet) |
-| GET | `/courses/:id` | A | Contents, assessment summary, mapped KPIs |
+| GET | `/courses` | A | Catalogue, all statuses |
+| POST | `/courses` | A | Create a draft course |
+| GET | `/courses/:id` | A | Contents, assessment, mapped KPIs |
+| PATCH | `/courses/:id` | A | Edit details, publish, archive, or restore. Publish needs content and a valid assessment. Archive keeps the id and assignments. |
+| POST | `/courses/:id/contents` | A | Add a content link |
+| PATCH | `/courses/:id/contents/:contentId` | A | Edit, reorder, or deactivate a content link. The content id stays the same. |
+| PATCH | `/courses/:id/assessment` | A | Create or edit the quiz or submission assessment |
+| POST | `/courses/:id/questions` | A | Add a quiz question |
+| PATCH | `/courses/:id/questions/:questionId` | A | Edit or deactivate a question. A question already served in an attempt is kept, and the edit becomes a new question. |
 
-Course content items are **links** from the sheet; there is no content upload or file-serving endpoint for course material.
+Course content items are **links**; there is no content upload or file-serving endpoint for course material.
 
 ## 6. Assignments and training (FR-15 to FR-20, FR-26 to FR-31)
 

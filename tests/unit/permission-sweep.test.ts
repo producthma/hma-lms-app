@@ -8,8 +8,6 @@ import { routeDecision } from "@/server/auth/routeAccess";
 const apiRoot = path.resolve(import.meta.dirname, "../../src/app/api");
 
 const sheetManaged = [
-  "courses/route.ts",
-  "courses/[id]/route.ts",
   "scores/route.ts",
   "scores/history/route.ts",
   "scores/grid/route.ts",
@@ -51,14 +49,15 @@ describe("permission sweep", () => {
     }
   });
 
-  it("lets admins and managers write KPIs while course and score routes stay read-only", () => {
+  it("lets admins write courses while score routes stay read-only", () => {
     expect(readFileSync(path.join(apiRoot, "departments/route.ts"), "utf8")).toContain("export const POST");
     expect(readFileSync(path.join(apiRoot, "departments/[id]/route.ts"), "utf8")).toContain("export const PATCH");
     expect(readFileSync(path.join(apiRoot, "users/route.ts"), "utf8")).toContain("export const POST");
     expect(readFileSync(path.join(apiRoot, "users/[id]/route.ts"), "utf8")).toContain("export const PATCH");
     expect(readFileSync(path.join(apiRoot, "kpis/route.ts"), "utf8")).toContain("export const POST");
     expect(readFileSync(path.join(apiRoot, "kpis/[id]/route.ts"), "utf8")).toContain("export const PATCH");
-    expect(readFileSync(path.join(apiRoot, "courses/route.ts"), "utf8")).not.toMatch(/export const (POST|PUT|PATCH|DELETE)/);
+    expect(readFileSync(path.join(apiRoot, "courses/route.ts"), "utf8")).toContain("export const POST");
+    expect(readFileSync(path.join(apiRoot, "courses/[id]/route.ts"), "utf8")).toContain("export const PATCH");
     expect(readFileSync(path.join(apiRoot, "scores/route.ts"), "utf8")).not.toMatch(/export const (POST|PUT|PATCH|DELETE)/);
   });
 
