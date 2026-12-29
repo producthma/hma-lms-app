@@ -19,6 +19,7 @@ describe("admin-only role", () => {
       "Users",
       "Departments",
       "KPIs",
+      "Results",
       "Courses",
       "Assignments",
       "Reviews",
@@ -83,6 +84,7 @@ describe("admin-only role", () => {
       "Team Dashboard",
       "Team",
       "KPIs",
+      "Results",
       "Assignments",
       "Reviews",
     ]);

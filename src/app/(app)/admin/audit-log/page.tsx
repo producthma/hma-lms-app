@@ -13,6 +13,9 @@ export const instant = false;
 
 const actions = [
   "SCORE_CHANGED_BY_SYNC",
+  "RESULT_DRAFT_SAVED",
+  "SCORE_RECORDED",
+  "SCORE_CORRECTED",
   "KPI_CREATED_BY_SYNC",
   "KPI_UPDATED_BY_SYNC",
   "KPI_CREATED",

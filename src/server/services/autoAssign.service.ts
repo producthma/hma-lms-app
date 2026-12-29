@@ -12,7 +12,7 @@ export type AutoAssignResult = {
 export async function runAutoAssign(
   tx: Prisma.TransactionClient,
   scoreId: string,
-  input: { now: Date; syncRunId: string },
+  input: { now: Date; syncRunId?: string },
 ): Promise<AutoAssignResult> {
   const written = await tx.kpiScore.findUnique({
     where: { id: scoreId },

@@ -8,7 +8,7 @@ export function CourseSyncBanner() {
       matches a course by course code, content by course code and position, and
       a question by course code and question number. Reordering content or
       replacing a question can therefore be undone or duplicated by the next
-      sync. Results are still owned by the sheet.
+      sync. Confirmed KPI results can also be overwritten by the next sync.
     </p>
   );
 }

@@ -1,6 +1,6 @@
 # UI Specification
 
-**Data note:** admins can create and edit departments, users, and courses in the app. Managers and admins can create and edit KPI definitions and exclusions. Admins can link and unlink KPI courses. Scores still come from the Google Sheet and stay read-only in this slice. Sheet sync is still on, so the next sync can overwrite department, user, KPI, and course edits until cutover. Screens that show synced data still display a small "Data last synced at ..." label. Nobody enters a score percent.
+**Data note:** admins can create and edit departments, users, and courses in the app. Managers and admins can create and edit KPI definitions and exclusions. Admins can link and unlink KPI courses. Managers can enter and correct raw KPI results for their own team, and admins can do this for every department. Employees only view. Sheet sync is still on, so the next sync can overwrite department, user, KPI, course, and result edits until cutover. Screens that show synced data still display a small "Data last synced at ..." label. Nobody enters a score percent.
 
 Design goals: clean, dense-but-readable HR dashboard; works on desktop first and is usable on mobile browsers. Use shadcn/ui components, Tailwind, lucide icons, Recharts. Light theme required; dark mode optional.
 
@@ -10,8 +10,8 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 - **Navigation by role:**
   - Each role sees only its own menu. Admins do NOT get personal pages; if someone is also a manager or employee, they use a separate account for that.
   - Employee: Dashboard, My KPIs, My Training, Library, Notifications.
-  - Manager: everything an employee sees, plus Team Dashboard, Team, KPIs, Assignments, Reviews.
-  - Admin (starts on Org Dashboard): Org Dashboard, Users, Departments, KPIs, Courses, Assignments (org-wide), Reviews (only submissions no manager can grade), Sync, Reports, Settings, Audit Log, Notifications (admin alerts such as failed syncs and role changes). No My KPIs, My Training, Library, Team Dashboard or Team.
+  - Manager: everything an employee sees, plus Team Dashboard, Team, KPIs, Results, Assignments, Reviews.
+  - Admin (starts on Org Dashboard): Org Dashboard, Users, Departments, KPIs, Results, Courses, Assignments (org-wide), Reviews (only submissions no manager can grade), Sync, Reports, Settings, Audit Log, Notifications (admin alerts such as failed syncs and role changes). No My KPIs, My Training, Library, Team Dashboard or Team.
 - **Landing page after login:** Employee -> /dashboard, Manager -> /manager, Admin -> /admin (Org Dashboard). An admin who opens an employee-only page is redirected to /admin.
 - **Status colours (consistent everywhere):** ON_TRACK green, AT_RISK amber, CRITICAL red; assignment statuses: Assigned (blue), In progress (indigo), Pending review (purple), Completed (green), Failed (red), Overdue (red outline badge), Removed/Cancelled (grey). Always pair colour with text/icon (accessibility).
 - **Every list page** has: search, filters, sort, pagination, empty state, loading skeleton, error state with retry.
@@ -36,13 +36,15 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 | `/notifications` | all | Full list |
 | `/manager` | M | Team dashboard (5.2) |
 | `/manager/team`, `/manager/team/[userId]` | M | Team list; employee drill-down (their dashboard view + actions) |
-| `/manager/kpis`, `/manager/kpis/[id]` | M | Read-only KPI definitions: target, threshold, rule, linked courses, exclusions, latest team results |
+| `/manager/kpis`, `/manager/kpis/[id]` | M | KPI definitions, exclusions, and latest team results |
+| `/manager/results` | M | Cycle grid for entering and correcting raw results for the manager's own team |
 | `/manager/assignments` | M | Auto-assignment management (FR-19) |
 | `/manager/reviews` | M | Submissions to grade |
 | `/admin` | A | Org dashboard, the admin's home page (5.3) |
 | `/admin/users`, `/admin/users/[id]` | A | User list/detail, create and edit, deactivate and reactivate, resend welcome email |
 | `/admin/departments` | A | Create, rename, set head, archive and restore departments |
-| `/admin/kpis`, `/admin/kpis/[id]` | A | Read-only KPI definitions across all departments, with latest results by department |
+| `/admin/kpis`, `/admin/kpis/[id]` | A | KPI definitions across all departments, with latest results by department |
+| `/admin/results` | A | Cycle grid for entering and correcting raw results for any department |
 | `/admin/courses`, `/admin/courses/[id]` | A | Course catalogue and editor: draft, details, content links, quiz questions, publish, archive |
 | `/admin/assignments` | A | Org-wide assignment monitoring with the same row actions as managers, for support cases |
 | `/admin/reviews` | A | Only submissions that no manager can grade (the submitter is a manager with no manager, or the employee has no active manager) |
@@ -95,7 +97,10 @@ Table: employee, course, source, triggering KPI, deadline, status, progress. Row
 Managers can create and edit KPIs and exclusions for their own department. List of department KPIs (status, target, threshold, frequency, linked courses count). Detail page: definition editor, training rule, linked courses (view only), excluded employees, team results. Archive keeps the KPI. The page says sheet sync is still on, so the next sync can overwrite these edits.
 
 ### 4.4 Team results (inside the dashboard and employee drill-down)
-There is no score-entry screen. Managers see calculated results as soon as the sync has run: heatmap cells, per-employee KPI history, and a "No result yet for this cycle" state when the Actuals tab has no row for someone.
+Managers see calculated results on the heatmap, per-employee KPI history, and a "No result yet for this cycle" state. Result entry is on `/manager/results`.
+
+### 4.4a Results (`/manager/results`)
+Managers enter a raw value for their own team, for one ended cycle. The grid covers the team at once. Save drafts does not score or assign. Confirm calculates achievement and status. A correction keeps the score snapshot. The page says sheet sync is still on, so the next sync can overwrite a confirmed result.
 
 ### 4.5 Reviews (`/manager/reviews`)
 Queue of submissions: employee, course, submitted at. Detail: text, file download, score input (0 to 100), feedback, Submit grade (shows pass/fail preview vs pass mark).
@@ -121,7 +126,10 @@ Table (name, email, role, department, manager, status) with filters. Admins can 
 Admins can create a department, rename it, set an active manager in that department as head, and archive it instead of deleting it. Existing ids stay the same. Archive is refused while active people still belong to the department. The same sync-overwrite banner is shown.
 
 ### 5.2b KPIs (`/admin/kpis`)
-Admins can create and edit KPIs for every department, archive a KPI, link or unlink courses, and manage exclusions. Target, threshold, and rule changes apply only to later scores. Direction and frequency stay locked once scores exist. The page says sheet sync is still on, so the next sync can overwrite these edits. Results stay read-only.
+Admins can create and edit KPIs for every department, archive a KPI, link or unlink courses, and manage exclusions. Target, threshold, and rule changes apply only to later scores. Direction and frequency stay locked once scores exist. The page says sheet sync is still on, so the next sync can overwrite these edits. Result entry is on `/admin/results`.
+
+### 5.2c Results (`/admin/results`)
+Admins choose a department and an ended cycle, then enter raw values for that department. Drafts do not score until confirmed. Nobody enters a percent. The page says sheet sync is still on, so the next sync can overwrite a confirmed result.
 
 ### 5.3 Courses (`/admin/courses`)
 Admins can create a draft, edit title, description, category, tags, and duration, add and edit content links and quiz questions, publish, and archive. Publish is refused until the course has content and a valid assessment. Archive keeps existing assignments. Content stays as links. The page says sheet sync is still on, so the next sync can overwrite these edits. Catalogue table keeps status and department filters, linked KPIs, content count, assessment type, and a problems flag. Detail shows mapped KPIs.
