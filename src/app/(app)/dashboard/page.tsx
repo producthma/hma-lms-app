@@ -3,14 +3,17 @@ import { redirect } from "next/navigation";
 
 import { KpiCard, StatTile } from "@/components/dashboard/widgets";
 import { BackLink } from "@/components/shared/back-link";
+import { Banner } from "@/components/shared/banner";
 import { Card, CardGrid, CardTitle } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { ProgressBar } from "@/components/shared/progress-bar";
+import { ProgressRing } from "@/components/shared/progress-ring";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { SourceBadge } from "@/components/shared/source-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { Button } from "@/components/ui/button";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { employeeDashboard } from "@/server/services/dashboard.service";
@@ -36,6 +39,11 @@ export function EmployeeDashboard({
   backLabel?: string;
 }) {
   const overdueCount = data.attention.filter((item) => item.overdue).length;
+  const completedCount = data.history.length;
+  const trackedCount = completedCount + data.training.length;
+  const completionPct = trackedCount === 0 ? 0 : Math.round((completedCount / trackedCount) * 100);
+  const continueItem = data.training.find((item) => item.status === "IN_PROGRESS") ?? data.training[0];
+  const continueHref = continueItem ? `/training/${continueItem.id}` : "/training";
   return (
     <section className={uiTokens.page}>
       {backHref && backLabel ? <BackLink href={backHref}>{backLabel}</BackLink> : null}
@@ -43,6 +51,29 @@ export function EmployeeDashboard({
         title={data.user.name}
         description={data.user.department ?? "Employee dashboard"}
       />
+      <Banner
+        eyebrow="Welcome back"
+        title={`Hello, ${data.user.name}`}
+        description={data.user.department ?? "Your training and KPI scores"}
+        actions={
+          <Button variant="secondary" nativeButton={false} render={<Link href={continueHref} />}>
+            Continue training
+          </Button>
+        }
+      >
+        <div className="w-full max-w-xs rounded-[18px] bg-white p-5 text-primary sm:w-72">
+          <p className="text-sm text-muted-foreground">Your progress</p>
+          <div className="mt-4 flex items-center gap-5">
+            <div className="shrink-0">
+              <ProgressRing value={completionPct} label="Training completion" />
+            </div>
+            <p className="min-w-0 text-sm leading-6 tabular-nums">
+              <span className="block">{completedCount} of {trackedCount}</span>
+              <span className="block">courses completed</span>
+            </p>
+          </div>
+        </div>
+      </Banner>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile label="Open training" value={data.training.length} />
         <StatTile label="Due soon" value={data.attention.length} />
@@ -151,6 +182,17 @@ export function EmployeeDashboard({
           ]}
         />
       </div>
+      {data.training.length > 0 || overdueCount > 0 ? (
+        <Banner
+          title={overdueCount > 0 ? "Overdue training needs attention" : "Assigned training is waiting"}
+          description={`${data.training.length} open course${data.training.length === 1 ? "" : "s"}${overdueCount > 0 ? `, ${overdueCount} overdue` : ""}.`}
+          actions={
+            <Button variant="secondary" nativeButton={false} render={<Link href={continueHref} />}>
+              Continue training
+            </Button>
+          }
+        />
+      ) : null}
       <div className="space-y-3">
         <SectionHeading>Recommended from library</SectionHeading>
         {data.recommendations.length === 0 ? (

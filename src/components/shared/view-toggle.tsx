@@ -45,7 +45,7 @@ export function ViewToggle({
   }
 
   return (
-    <div className="flex items-center gap-1" role="group" aria-label="List view">
+    <div className="inline-flex items-center gap-1 rounded-full border border-border bg-card p-1" role="group" aria-label="List view">
       <Button
         type="button"
         size="sm"

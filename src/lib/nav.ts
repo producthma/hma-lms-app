@@ -1,46 +1,60 @@
 import type { Role } from "@prisma/client";
 
-export type NavItem = { href: string; label: string };
+export type NavItem = { href: string; label: string; group: string };
 
 export const employeeLinks: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/kpis", label: "My KPIs" },
-  { href: "/training", label: "My Training" },
-  { href: "/library", label: "Library" },
-  { href: "/notifications", label: "Notifications" },
+  { href: "/dashboard", label: "Dashboard", group: "Learning" },
+  { href: "/kpis", label: "My KPIs", group: "Learning" },
+  { href: "/training", label: "My Training", group: "Learning" },
+  { href: "/library", label: "Library", group: "Learning" },
+  { href: "/notifications", label: "Notifications", group: "Account" },
 ];
 
 export const managerLinks: NavItem[] = [
-  { href: "/manager", label: "Team Dashboard" },
-  { href: "/manager/team", label: "Team" },
-  { href: "/manager/kpis", label: "KPIs" },
-  { href: "/manager/results", label: "Results" },
-  { href: "/manager/assignments", label: "Assignments" },
-  { href: "/manager/reviews", label: "Reviews" },
+  { href: "/manager", label: "Team Dashboard", group: "Team" },
+  { href: "/manager/team", label: "Team", group: "Team" },
+  { href: "/manager/kpis", label: "KPIs", group: "Team" },
+  { href: "/manager/results", label: "Results", group: "Team" },
+  { href: "/manager/assignments", label: "Assignments", group: "Team" },
+  { href: "/manager/reviews", label: "Reviews", group: "Team" },
 ];
 
 export const adminLinks: NavItem[] = [
-  { href: "/admin", label: "Org Dashboard" },
-  { href: "/admin/users", label: "Users" },
-  { href: "/admin/departments", label: "Departments" },
-  { href: "/admin/kpis", label: "KPIs" },
-  { href: "/admin/results", label: "Results" },
-  { href: "/admin/courses", label: "Courses" },
-  { href: "/admin/assignments", label: "Assignments" },
-  { href: "/admin/reviews", label: "Reviews" },
-  { href: "/admin/reports", label: "Reports" },
-  { href: "/admin/settings", label: "Settings" },
-  { href: "/admin/audit-log", label: "Audit Log" },
-  { href: "/notifications", label: "Notifications" },
+  { href: "/admin", label: "Org Dashboard", group: "Organisation" },
+  { href: "/admin/users", label: "Users", group: "People" },
+  { href: "/admin/departments", label: "Departments", group: "People" },
+  { href: "/admin/kpis", label: "KPIs", group: "Learning" },
+  { href: "/admin/results", label: "Results", group: "Learning" },
+  { href: "/admin/courses", label: "Courses", group: "Learning" },
+  { href: "/admin/assignments", label: "Assignments", group: "Learning" },
+  { href: "/admin/reviews", label: "Reviews", group: "Learning" },
+  { href: "/admin/reports", label: "Reports", group: "Operations" },
+  { href: "/admin/settings", label: "Settings", group: "Operations" },
+  { href: "/admin/audit-log", label: "Audit Log", group: "Operations" },
+  { href: "/notifications", label: "Notifications", group: "Account" },
 ];
 
 export function navFor(role: Role): NavItem[] {
   if (role === "ADMIN") {
     return [...adminLinks];
   }
-  const links = [...employeeLinks];
   if (role === "MANAGER") {
-    links.push(...managerLinks);
+    const learning = employeeLinks.filter((link) => link.group !== "Account");
+    const account = employeeLinks.filter((link) => link.group === "Account");
+    return [...learning, ...managerLinks, ...account];
   }
-  return links;
+  return [...employeeLinks];
+}
+
+export function groupedNav(links: NavItem[]): { group: string; items: NavItem[] }[] {
+  const groups: { group: string; items: NavItem[] }[] = [];
+  for (const link of links) {
+    const existing = groups.find((item) => item.group === link.group);
+    if (existing) {
+      existing.items.push(link);
+    } else {
+      groups.push({ group: link.group, items: [link] });
+    }
+  }
+  return groups;
 }

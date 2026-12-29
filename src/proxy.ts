@@ -46,5 +46,5 @@ function isRole(value: unknown): value is Role {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|hma-logo.png|hma-cross.png|icon.png|apple-icon.png).*)"],
 };

@@ -41,7 +41,7 @@ export function ContentPlayer({
         </Button>
       </div>
       {embed ? (
-        <iframe className="aspect-video w-full rounded-lg border" src={embed.src} title={item.title} allowFullScreen />
+        <iframe className="aspect-video w-full rounded-[18px] border" src={embed.src} title={item.title} allowFullScreen />
       ) : null}
       <a className={uiTokens.link} href={item.url} target="_blank" rel="noreferrer">
         {embed ? "Open in a new tab" : "Open link"}

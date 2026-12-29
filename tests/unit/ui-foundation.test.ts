@@ -5,16 +5,17 @@ import { parseListView, uiTokens } from "@/lib/ui-tokens";
 
 describe("ui foundation tokens", () => {
   it("keeps one h1 style with normal tracking", () => {
-    expect(uiTokens.h1).toContain("text-2xl");
+    expect(uiTokens.h1).toContain("text-3xl");
     expect(uiTokens.h1).toContain("font-semibold");
+    expect(uiTokens.h1).toContain("font-heading");
     expect(uiTokens.h1).toContain("tracking-normal");
     expect(uiTokens.h1).not.toContain("tracking-tight");
   });
 
   it("uses the shared page spacing and card radius", () => {
-    expect(uiTokens.page).toBe("space-y-4");
-    expect(uiTokens.radius).toBe("rounded-lg");
-    expect(uiTokens.cardPadding).toBe("p-4");
+    expect(uiTokens.page).toBe("space-y-6");
+    expect(uiTokens.radius).toBe("rounded-[18px]");
+    expect(uiTokens.cardPadding).toBe("p-5");
   });
 
   it("parses only table and cards views", () => {

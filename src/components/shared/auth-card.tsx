@@ -12,7 +12,7 @@ export function AuthCard({
   children: ReactNode;
 }) {
   return (
-    <section className={`${uiTokens.card} space-y-4`}>
+    <section className="space-y-5">
       <div className="space-y-1">
         <h1 className={uiTokens.h1}>{title}</h1>
         {description ? <div className="text-sm text-muted-foreground">{description}</div> : null}

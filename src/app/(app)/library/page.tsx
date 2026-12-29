@@ -1,7 +1,13 @@
 import { redirect } from "next/navigation";
 
+import Link from "next/link";
+import { BookOpen } from "lucide-react";
+
 import { LibraryBrowser } from "@/components/library/library-browser";
+import { Card, CardGrid, CardTitle } from "@/components/shared/card-grid";
+import { IconTile } from "@/components/shared/icon-tile";
 import { PageHeader } from "@/components/shared/page-header";
+import { SectionHeading } from "@/components/shared/section-heading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,7 +57,37 @@ export default async function LibraryPage({
         title="Library"
         description="Published courses only."
       />
-      <form className="grid gap-3 md:grid-cols-3" method="get">
+      {categories.length > 0 ? (
+        <div className="space-y-3">
+          <SectionHeading>Categories</SectionHeading>
+          <CardGrid>
+            {categories.map((item) => {
+              const inCategory = all.filter((course) => course.category === item);
+              const count = inCategory.length;
+              const skills = [...new Set(inCategory.flatMap((course) => course.skillTags))].slice(0, 3);
+              const href = `/library?category=${encodeURIComponent(item)}&view=${view}`;
+              const summary = skills.length > 0
+                ? `${count} course${count === 1 ? "" : "s"} · ${skills.join(", ")}`
+                : `${count} published course${count === 1 ? "" : "s"}`;
+              return (
+                <Card key={item}>
+                  <div className="flex items-start gap-3">
+                    <IconTile icon={BookOpen} />
+                    <div className="min-w-0 space-y-2">
+                      <CardTitle>{item}</CardTitle>
+                      <p className="text-sm text-muted-foreground">{summary}</p>
+                      <Link className={`inline-flex min-h-11 items-center text-sm md:min-h-8 ${uiTokens.link}`} href={href}>
+                        Explore
+                      </Link>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </CardGrid>
+        </div>
+      ) : null}
+      <form key={`${q}|${category}|${skill}|${format}|${durationMax}|${kpiId}|${sort}|${view}`} className="grid gap-3 md:grid-cols-3" method="get">
         <input type="hidden" name="view" value={view} />
         <div className="space-y-1">
           <Label htmlFor="library-q">Search</Label>

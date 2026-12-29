@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 
 import { StatTile } from "@/components/dashboard/widgets";
+import { Banner } from "@/components/shared/banner";
 import { Card, CardGrid, CardTitle } from "@/components/shared/card-grid";
+import { ProgressRing } from "@/components/shared/progress-ring";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -31,6 +33,20 @@ export default async function AdminDashboardPage() {
           </Button>
         }
       />
+      <Banner
+        eyebrow="Organisation"
+        title="Training across HMA"
+        description={`${data.tiles.activeUsers} active users and ${data.tiles.activeLearners} active learners.`}
+      >
+        {typeof data.tiles.completionRate === "number" ? (
+          <div className="rounded-[18px] bg-white p-4 text-primary">
+            <p className="text-sm text-muted-foreground">Completion rate</p>
+            <div className="mt-2">
+              <ProgressRing value={data.tiles.completionRate} label="Organisation completion rate" />
+            </div>
+          </div>
+        ) : null}
+      </Banner>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile label="Active users" value={data.tiles.activeUsers} />
         <StatTile label="Active learners" value={data.tiles.activeLearners} />
@@ -144,7 +160,7 @@ export default async function AdminDashboardPage() {
 
 function HealthBar({ onTrack, atRisk, critical }: { onTrack: number; atRisk: number; critical: number }) {
   return (
-    <div className="flex h-3 overflow-hidden rounded-lg bg-muted" aria-hidden="true">
+    <div className="flex h-3 overflow-hidden rounded-full bg-tint-strong" aria-hidden="true">
       <div className="bg-success-fg" style={{ width: `${onTrack}%` }} />
       <div className="bg-warning-fg" style={{ width: `${atRisk}%` }} />
       <div className="bg-danger-fg" style={{ width: `${critical}%` }} />

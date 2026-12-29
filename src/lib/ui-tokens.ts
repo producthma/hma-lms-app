@@ -1,20 +1,21 @@
 /** Shared UI tokens. Pages should use these class strings. */
 
 export const uiTokens = {
-  page: "space-y-4",
-  h1: "text-2xl font-semibold tracking-normal",
-  h2: "text-lg font-semibold tracking-normal",
+  page: "space-y-6",
+  h1: "font-heading text-3xl font-semibold tracking-normal text-primary",
+  h2: "text-lg font-semibold tracking-normal text-primary",
   h3: "text-base font-medium tracking-normal",
-  radius: "rounded-lg",
-  cardPadding: "p-4",
-  card: "rounded-lg border bg-card p-4 text-card-foreground",
+  stat: "font-heading text-3xl font-semibold tabular-nums tracking-normal text-primary",
+  radius: "rounded-[18px]",
+  cardPadding: "p-5",
+  card: "rounded-[18px] border border-border bg-card p-5 text-card-foreground shadow-[0_8px_24px_rgba(3,46,47,0.06)] transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(3,46,47,0.10)] motion-reduce:transition-none motion-reduce:hover:translate-y-0",
   control:
-    "h-11 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:h-8",
+    "h-11 w-full rounded-full border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:h-9",
   tableRow: "h-12",
   tableCell: "h-12 px-3 align-middle tabular-nums",
-  link: "font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+  link: "font-medium text-brand-text underline-offset-4 hover:underline focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
   navLink:
-    "rounded-lg px-2 py-1.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+    "rounded-full px-3 py-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
 } as const;
 
 export type ListView = "table" | "cards";

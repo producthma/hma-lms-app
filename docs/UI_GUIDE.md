@@ -1,30 +1,30 @@
 # UI guide
 
-Visual standards for the KPI-Linked Training app. Tokens live in `src/lib/ui-tokens.ts` and `src/app/globals.css`. Use the existing Tailwind and shadcn/ui components. Do not add another UI library.
-
-Phase 11 part 1 applied these rules on the course library, course detail, and employee Training list. Part 2 adds type, colour, and list patterns, and converts the remaining list screens. Part 3 converts dashboards, detail pages, settings, What's new, and the sign-in and password pages, and adds loading and error screens for every route group.
+Visual standards for HMA Training. Tokens live in `src/lib/ui-tokens.ts` and `src/app/globals.css`. Use the existing Tailwind and shadcn/ui components. Icons come from lucide-react. Do not add another UI library.
 
 ## Type
 
-- One self-hosted sans: Inter via `next/font`, weights 400, 500, and 600.
-- Tables and numeric values use tabular numbers (`tabular-nums`).
-- One `h1` per page: `text-2xl font-semibold`, normal letter spacing (`tracking-normal`).
+- Display headings use Fraunces via `next/font`. Use it for the H1 page title, welcome banners, and big stat numbers only.
+- Everything else uses Plus Jakarta Sans via `next/font`.
+- Tables, forms, and dense data stay sans and use tabular numbers (`tabular-nums`).
+- One `h1` per page: `font-heading text-3xl font-semibold`, normal letter spacing (`tracking-normal`).
 - Section headings are `h2`: `text-lg font-semibold`.
 - Card titles are `h3`: `text-base font-medium`.
-- Keep heading order. Do not skip from `h1` to `h3`.
+- Keep heading order. Do not skip from `h1` to `h3`. Welcome banners use a paragraph, not a second H1.
 
 Use `PageHeader` and `SectionHeading`.
 
 ## Colour
 
-The repo has no brand logo or palette, so the accent is a calm teal-blue.
+- Deep green `#032E2F` for primary buttons, sidebar accents, headings, and banners. White text sits on deep green.
+- Leaf green `#77A33B` for accents, highlights, active states, progress fills, and icon tiles. Leaf green is never used as text on white, and white text never sits on leaf green. Text on a leaf green fill is deep green.
+- Tints `#F3F7EC` and `#E6F0D3`.
+- Page background `#F6F8F4` with white cards.
+- Warm cream `#FBF6E9` may highlight one card on a page.
+- Darker green `#4F7A1F` for green text or links on white.
+- Status colours stay, harmonised with the brand. Status is never colour alone: `StatusBadge` always includes a text label and looks the same on every screen.
 
-- Neutral grey scale for background, cards, borders, and muted text.
-- One brand accent for primary buttons, links, focus rings, and progress bars.
-- Semantic colours: success, warning, danger, and info. In progress uses a teal info tone.
-- Text contrast meets WCAG AA. Status is never colour alone: `StatusBadge` always includes a text label.
-
-`StatusBadge` colours are the same on every screen:
+`StatusBadge` colours:
 
 | Status | Tone |
 |---|---|
@@ -36,17 +36,21 @@ The repo has no brand logo or palette, so the accent is a calm teal-blue.
 
 Keep the STAGING banner.
 
-## Spacing
+## Spacing and shape
 
-- Page sections use `space-y-4` on every page, including dashboards.
-- Dashboard summary tiles sit in a grid. Chart lines, axes, and KPI health bars use the theme chart and semantic colours.
-- Cards use one padding: `p-4`.
+- Page sections use `space-y-6`.
+- Cards are white, 16–20px radius (`rounded-[18px]`), light border, and a very soft shadow. Padding is `p-5`.
+- Buttons are pills.
+- Gentle hover lift lasts about 150ms and is skipped when the user prefers reduced motion.
 - Detail pages use `PageHeader` with a back link, and a two-column layout when related lists sit beside the main record.
-- Sign-in, forgot-password, and reset-password stay centred. They use the same Inter font, tokens, and `AuthCard`.
+- Sign-in, forgot-password, and reset-password use a split layout: a deep green brand panel with the HMA logo and “Prescribed For Doctors”, and a white form panel.
 
-## Radius
+## Shared pieces
 
-Cards, buttons, inputs, selects, and date pickers share one corner radius: `rounded-lg`.
+- `StatCard`, `IconTile`, `ProgressBar`, `ProgressRing`, and `Banner`.
+- Sidebar nav items sit in grouped sections. The active item is a rounded tinted pill.
+- The HMA logo lives in `public/hma-logo.png` and is shown with `next/image`. The source PNG has a white background, so it sits on a white rounded tile on dark surfaces.
+- Every number on a dashboard comes from data the page already loads.
 
 ## Buttons
 
@@ -76,7 +80,7 @@ Empty lists use `EmptyState`. Route loading uses skeletons. Every route group ha
 
 ## Shell
 
-Sidebar, top bar, links, and focus rings use the same tokens. The skip link, labelled controls, and keyboard operation stay in place. On a phone-sized screen the sidebar collapses to a menu button, tables scroll horizontally, and controls are at least 44px tall.
+The sidebar shows the HMA logo, grouped menu sections, and a user chip. The skip link, labelled controls, and keyboard operation stay in place. On a phone-sized screen the sidebar collapses to a menu button, tables scroll horizontally, and controls are at least 44px tall.
 
 ## Accessibility
 
@@ -84,3 +88,4 @@ Sidebar, top bar, links, and focus rings use the same tokens. The skip link, lab
 - Labelled form fields.
 - Keyboard-operable toggles, dialogs, and buttons.
 - Sufficient contrast for text and status badges.
+- Leaf green is a fill and accent, not body text on white.

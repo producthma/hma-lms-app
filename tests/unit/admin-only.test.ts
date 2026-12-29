@@ -78,13 +78,13 @@ describe("admin-only role", () => {
       "My KPIs",
       "My Training",
       "Library",
-      "Notifications",
       "Team Dashboard",
       "Team",
       "KPIs",
       "Results",
       "Assignments",
       "Reviews",
+      "Notifications",
     ]);
   });
 });

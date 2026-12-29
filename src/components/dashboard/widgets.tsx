@@ -1,18 +1,50 @@
 import Link from "next/link";
+import {
+  AlarmClock,
+  Award,
+  BookOpen,
+  CheckCircle2,
+  CircleAlert,
+  ClipboardList,
+  Clock3,
+  Eye,
+  GraduationCap,
+  Hourglass,
+  Percent,
+  Timer,
+  UserCheck,
+  Users,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { StatCard } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { uiTokens } from "@/lib/ui-tokens";
 
 export { StatusBadge };
 
+const statIcons: Record<string, LucideIcon> = {
+  "Open training": GraduationCap,
+  "Due soon": Clock3,
+  Overdue: AlarmClock,
+  "Active users": Users,
+  "Active learners": UserCheck,
+  "Completion rate": Percent,
+  "On-time rate": Timer,
+  "Average score": Award,
+  "Library views": Eye,
+  "Self-enrolled": BookOpen,
+  Assigned: ClipboardList,
+  "In progress": Hourglass,
+  "Pending review": CircleAlert,
+  Completed: CheckCircle2,
+  Failed: XCircle,
+};
+
 export function StatTile({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className={uiTokens.card}>
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="text-2xl font-semibold tabular-nums">{value}</p>
-    </div>
-  );
+  return <StatCard label={label} value={value} icon={statIcons[label] ?? ClipboardList} />;
 }
 
 export function Sparkline({ values }: { values: number[] }) {

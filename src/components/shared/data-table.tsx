@@ -41,10 +41,10 @@ export function DataTable<T extends { id: string }>({
     return <EmptyState title={emptyTitle} description={emptyDescription} />;
   }
   return (
-    <div className={`${uiTokens.radius} overflow-x-auto border`}>
+    <div className={`${uiTokens.radius} overflow-x-auto border bg-card shadow-[0_8px_24px_rgba(3,46,47,0.06)]`}>
       <table className="w-full min-w-[40rem] caption-bottom text-sm tabular-nums">
         <caption className="sr-only">{caption}</caption>
-        <thead className="sticky top-0 z-10 bg-background">
+        <thead className="sticky top-0 z-10 bg-tint">
           <tr className="border-b">
             {columns.map((column) => (
               <th key={column.key} scope="col" className={`${uiTokens.tableCell} text-left font-medium`}>
@@ -71,7 +71,7 @@ export function DataTable<T extends { id: string }>({
 
 export function TableSkeleton({ columns = 4, rows = 5 }: { columns?: number; rows?: number }) {
   return (
-    <div className={`${uiTokens.radius} overflow-x-auto border`} aria-hidden="true">
+    <div className={`${uiTokens.radius} overflow-x-auto border bg-card`} aria-hidden="true">
       <div className="min-w-[40rem] space-y-0">
         <div className="flex h-12 items-center gap-3 border-b px-3">
           {Array.from({ length: columns }, (_, index) => (

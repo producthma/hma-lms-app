@@ -1,14 +1,30 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { signOut } from "next-auth/react";
-import { Bell, LogOut, Menu } from "lucide-react";
+import {
+  Bell,
+  BookOpen,
+  Building2,
+  ClipboardList,
+  FileBarChart,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings,
+  Shield,
+  Target,
+  Users,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { Role } from "@prisma/client";
 
 import { ReleaseChrome, VersionFooter } from "@/components/shared/release-chrome";
-import { navFor, type NavItem } from "@/lib/nav";
+import { groupedNav, navFor, type NavItem } from "@/lib/nav";
 import { uiTokens } from "@/lib/ui-tokens";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +43,31 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+
+const icons: Record<string, LucideIcon> = {
+  "/dashboard": LayoutDashboard,
+  "/kpis": Target,
+  "/training": GraduationCap,
+  "/library": BookOpen,
+  "/notifications": Bell,
+  "/manager": LayoutDashboard,
+  "/manager/team": Users,
+  "/manager/kpis": Target,
+  "/manager/results": FileBarChart,
+  "/manager/assignments": ClipboardList,
+  "/manager/reviews": Shield,
+  "/admin": LayoutDashboard,
+  "/admin/users": Users,
+  "/admin/departments": Building2,
+  "/admin/kpis": Target,
+  "/admin/results": FileBarChart,
+  "/admin/courses": BookOpen,
+  "/admin/assignments": ClipboardList,
+  "/admin/reviews": Shield,
+  "/admin/reports": FileBarChart,
+  "/admin/settings": Settings,
+  "/admin/audit-log": ClipboardList,
+};
 
 export function AppShell({
   children,
@@ -52,9 +93,12 @@ export function AppShell({
     <div className="flex min-h-screen flex-col">
       <a className="sr-only focus:not-sr-only focus:absolute focus:p-2" href="#main">Skip to content</a>
       <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground md:block">
-        <p className="mb-4 text-sm font-semibold">KPI Training</p>
-        <NavLinks links={links} />
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground md:sticky md:top-0 md:flex md:h-screen">
+        <BrandMark />
+        <div className="mt-6 flex-1 overflow-y-auto">
+          <NavLinks links={links} />
+        </div>
+        <UserChip user={user} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <ReleaseChrome
@@ -66,8 +110,8 @@ export function AppShell({
         />
         <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3">
           <div className="flex items-center gap-2">
-            <MobileNav links={links} />
-            <p className="text-sm font-medium">KPI-Linked Training</p>
+            <MobileNav links={links} user={user} />
+            <p className="text-sm font-medium md:hidden">HMA Training</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -90,7 +134,7 @@ export function AppShell({
             </Button>
           </div>
         </header>
-        <main id="main" className="flex-1 p-4 md:p-6">{children}</main>
+        <main id="main" className="flex-1 p-4 md:p-8">{children}</main>
         <VersionFooter version={version} />
       </div>
       </div>
@@ -98,32 +142,66 @@ export function AppShell({
   );
 }
 
+function BrandMark() {
+  return (
+    <Link href="/" className="inline-flex rounded-2xl bg-white p-2 focus-visible:ring-3 focus-visible:ring-ring/50">
+      <Image src="/hma-logo.png" alt="HMA" width={156} height={69} className="h-10 w-auto" priority />
+    </Link>
+  );
+}
+
 function NavLinks({ links }: { links: NavItem[] }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Primary" className="flex flex-col gap-1">
-      {links.map((link) => {
-        const active = pathname === link.href;
-        return (
-          <Link
-            key={link.href}
-            href={link.href}
-            aria-current={active ? "page" : undefined}
-            className={`${uiTokens.navLink} ${active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "hover:bg-muted"}`}
-          >
-            {link.label}
-          </Link>
-        );
-      })}
+    <nav aria-label="Primary" className="flex flex-col gap-4">
+      {groupedNav(links).map((group) => (
+        <div key={group.group} className="space-y-1">
+          <p className="px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">{group.group}</p>
+          {group.items.map((link) => {
+            const active = pathname === link.href;
+            const Icon = icons[link.href] ?? LayoutDashboard;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-2 ${uiTokens.navLink} ${active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "hover:bg-muted"}`}
+              >
+                <Icon className={`size-4 ${active ? "text-primary" : "text-muted-foreground"}`} />
+                {link.label}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }
 
-function MobileNav({ links }: { links: NavItem[] }) {
+function UserChip({
+  user,
+}: {
+  user: { name: string; email: string; role: Role };
+}) {
+  return (
+    <div className="mt-4 rounded-[18px] border border-border bg-tint p-3">
+      <p className="truncate text-sm font-medium">{user.name}</p>
+      <p className="truncate text-xs text-muted-foreground">{user.role.toLowerCase()}</p>
+    </div>
+  );
+}
+
+function MobileNav({
+  links,
+  user,
+}: {
+  links: NavItem[];
+  user: { name: string; email: string; role: Role };
+}) {
   return (
     <Sheet>
       <SheetTrigger
-        className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden"
+        className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden"
         aria-label="Open navigation"
       >
         <Menu className="size-4" />
@@ -132,7 +210,11 @@ function MobileNav({ links }: { links: NavItem[] }) {
         <SheetHeader>
           <SheetTitle>Navigation</SheetTitle>
         </SheetHeader>
+        <div className="px-2">
+          <BrandMark />
+        </div>
         <NavLinks links={links} />
+        <UserChip user={user} />
       </SheetContent>
     </Sheet>
   );

@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
+import { BookOpen } from "lucide-react";
 
 import { Card, CardGrid, CardTitle } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
+import { IconTile } from "@/components/shared/icon-tile";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ViewToggle } from "@/components/shared/view-toggle";
@@ -76,16 +78,21 @@ export function LibraryBrowser({
         <CardGrid>
           {courses.map((course) => (
             <Card key={course.id}>
-              <CardTitle>
-                <Link className={uiTokens.link} href={`/library/${course.id}`}>
-                  {course.title}
-                </Link>
-              </CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {course.category} · {course.durationLabel}
-              </p>
-              <StatusBadge status={course.learnerStatus} />
-              <p className="text-sm">{course.skillTags.join(", ") || "—"}</p>
+              <div className="flex items-start gap-3">
+                <IconTile icon={BookOpen} />
+                <div className="min-w-0 space-y-2">
+                  <CardTitle>
+                    <Link className={uiTokens.link} href={`/library/${course.id}`}>
+                      {course.title}
+                    </Link>
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    {course.category} · {course.durationLabel}
+                  </p>
+                  <StatusBadge status={course.learnerStatus} />
+                  <p className="text-sm">{course.skillTags.join(", ") || "—"}</p>
+                </div>
+              </div>
             </Card>
           ))}
         </CardGrid>
