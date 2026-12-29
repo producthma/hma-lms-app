@@ -253,7 +253,7 @@ describe("KPI and score sync", () => {
     expect(scoreNotifications(result.scores)).toEqual([{ userId: "u1", count: 2 }]);
   });
 
-  it("has no endpoint to create or edit a score", () => {
+  it("keeps the score list read-only and leaves writes on the results routes", () => {
     expect(typeof scoreRoutes.GET).toBe("function");
     expect("POST" in scoreRoutes).toBe(false);
     expect("PUT" in scoreRoutes).toBe(false);

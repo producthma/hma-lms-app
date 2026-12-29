@@ -1,6 +1,6 @@
 # Google Sheets One-Way Sync
 
-The Google Sheet is still synced, and it remains the master for KPI results. Admins can create and edit departments, users, and courses in the app. Managers and admins can create and edit KPI definitions and exclusions, and admins can change KPI course links. Sync is still on, so the next sync can overwrite those edits. Course sync still matches a course by course code, content by course code and position, and a question by course code and question number, so a reorder or a replaced question can be overwritten. The web app never writes to the sheet. Nobody enters a score percent; achievement and status are calculated from the raw result.
+The Google Sheet is still synced. Admins can create and edit departments, users, and courses in the app. Managers and admins can create and edit KPI definitions and exclusions, and admins can change KPI course links. Managers and admins can also enter and correct raw KPI results in the app. Sync is still on, so the next sync can overwrite those edits, including a confirmed result when the sheet has a different final value for the same employee, KPI, and cycle. Course sync still matches a course by course code, content by course code and position, and a question by course code and question number, so a reorder or a replaced question can be overwritten. The web app never writes to the sheet. Nobody enters a score percent; achievement and status are calculated from the raw result.
 
 **What stays in the app only (never in the sheet):** assignments, content progress, quiz/submission attempts, grades, impact records, notifications, audit log, passwords, personal settings. Managers still edit assignments (deadline, remove, reset attempts) and grade submissions in the app.
 
@@ -157,7 +157,7 @@ runSync(trigger, actor?):
 ### Rules per entity
 
 - **Upsert by natural key** (users by email; departments by name; KPIs by department+name; courses by `courseCode`; content by courseCode+position; questions by courseCode+questionNo; scores by employee+KPI+cycle). A re-run with identical data changes nothing (idempotent).
-- **Sheet always wins** for fields the sync still writes. Departments, users, KPIs, course links, and exclusions can be edited in the app, and the next sync can overwrite those edits. Courses, content, questions, and Actuals stay read-only in the app.
+- **Sheet always wins** for fields the sync still writes. Departments, users, KPIs, course links, exclusions, courses, content, questions, and confirmed results can be edited in the app, and the next sync can overwrite those edits.
 - **Nothing is hard-deleted by sync.** A key that disappears from the sheet is reported as `MISSING_FROM_SHEET` in the sync summary and left untouched. Removal happens through `status`:
   - Users `INACTIVE` → deactivate flow from `BUSINESS_RULES.md` §8 (assignments cancelled, history kept, login blocked).
   - KPIs `ARCHIVED`, courses `ARCHIVED`.

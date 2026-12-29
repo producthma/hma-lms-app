@@ -14,6 +14,7 @@ export const managerLinks: NavItem[] = [
   { href: "/manager", label: "Team Dashboard" },
   { href: "/manager/team", label: "Team" },
   { href: "/manager/kpis", label: "KPIs" },
+  { href: "/manager/results", label: "Results" },
   { href: "/manager/assignments", label: "Assignments" },
   { href: "/manager/reviews", label: "Reviews" },
 ];
@@ -23,6 +24,7 @@ export const adminLinks: NavItem[] = [
   { href: "/admin/users", label: "Users" },
   { href: "/admin/departments", label: "Departments" },
   { href: "/admin/kpis", label: "KPIs" },
+  { href: "/admin/results", label: "Results" },
   { href: "/admin/courses", label: "Courses" },
   { href: "/admin/assignments", label: "Assignments" },
   { href: "/admin/reviews", label: "Reviews" },

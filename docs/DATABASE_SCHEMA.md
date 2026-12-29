@@ -156,7 +156,20 @@ model KpiExclusion {
   @@unique([kpiId, userId])
 }
 
-// Derived from the sheet's "Actuals" tab. Nobody enters scores in the app.
+// Unconfirmed raw results. Drafts do not score or assign until confirmed.
+model KpiResultDraft {
+  id           String   @id @default(cuid())
+  kpiId        String
+  userId       String
+  departmentId String
+  cycleKey     String
+  value        Decimal  @db.Decimal(14, 4)
+  note         String?
+  enteredById  String
+  @@unique([kpiId, userId, cycleKey])
+}
+
+// Confirmed raw result. The app calculates achievement and status.
 model KpiScore {
   id               String      @id @default(cuid())
   kpiId            String
@@ -167,7 +180,7 @@ model KpiScore {
   cycleKey         String                         // "2026-12" (monthly) or "2026-Q4" (quarterly)
   cycleStart       DateTime
   cycleEnd         DateTime
-  value            Decimal     @db.Decimal(14, 4)   // raw result from the sheet
+  value            Decimal     @db.Decimal(14, 4)   // raw result entered in the app or synced from the sheet
   targetAtTime     Decimal     @db.Decimal(14, 4)
   thresholdAtTime  Int
   directionAtTime  KpiDirection
@@ -447,7 +460,7 @@ WHERE status IN ('ASSIGNED', 'IN_PROGRESS', 'PENDING_REVIEW');
 
 - **Active assignment** = status in `ASSIGNED`, `IN_PROGRESS`, `PENDING_REVIEW`. **Overdue is derived**, not stored: `deadline < now AND status IN (ASSIGNED, IN_PROGRESS)`.
 - Score rows snapshot `target`, `threshold`, `direction`, `departmentId` at the time the score is first synced. Later KPI changes never rewrite history (FR-7, FR-2d).
-- `Department`, `User`, `Kpi`, `KpiExclusion`, `KpiCourseMapping`, `Course`, `CourseContent`, `Assessment`, and `Question` can be written by app services and by `sheetSync`. Until cutover, sync still overwrites those rows. `KpiScore` is still written only by `sheetSync` services. App-owned tables (`Assignment`, `ContentProgress`, `AssessmentAttempt`, `ImpactRecord`, `Notification`, `AuditLog`) are never touched by the sync apart from the cancellations described in `BUSINESS_RULES.md` §8.
+- `Department`, `User`, `Kpi`, `KpiExclusion`, `KpiCourseMapping`, `Course`, `CourseContent`, `Assessment`, `Question`, and `KpiScore` can be written by app services and by `sheetSync`. Until cutover, sync still overwrites those rows. `KpiResultDraft` is written only by the app. App-owned tables (`Assignment`, `ContentProgress`, `AssessmentAttempt`, `ImpactRecord`, `Notification`, `AuditLog`) are never touched by the sync apart from the cancellations described in `BUSINESS_RULES.md` §8.
 - Employees removed from the org (status `INACTIVE` in the sheet) stay in the DB; all history is retained (FR-2b). Sync never hard-deletes anything.
 - Total attempts allowed = `Assessment.maxAttempts + Assignment.attemptsBonus`.
 

@@ -1,6 +1,6 @@
 # API Specification
 
-Base path `/api`. Admins can create and edit departments, users, and courses. Managers and admins can create and edit KPIs and exclusions. Admins can link and unlink KPI courses. **Scores still come from the Google Sheet (`SHEET_SYNC.md`) and stay read-only.** There are no create/update/delete endpoints for scores. Sheet sync is still on, so a later sync can overwrite department, user, KPI, and course writes. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
+Base path `/api`. Admins can create and edit departments, users, and courses. Managers and admins can create and edit KPIs and exclusions. Admins can link and unlink KPI courses. Managers can enter and correct raw KPI results for their own team, and admins can do this for every department. Score reads stay calculated by the app. Sheet sync is still on, so a later sync can overwrite department, user, KPI, course, and result writes. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
 
 Every handler: authenticate → Zod-validate → call service → return envelope. Authorization lives in services/policies (see `BUSINESS_RULES.md` section 12).
 
@@ -49,6 +49,9 @@ Every handler: authenticate → Zod-validate → call service → return envelop
 | Method | Path | Access | Notes |
 |---|---|---|---|
 | GET | `/scores` | self, M(team), A | Filters `userId, kpiId, cycleKey, from, to, departmentId` |
+| GET | `/results` | M A | Cycle grid of raw values, drafts, and confirmed scores |
+| POST | `/results` | M A | Save a draft or confirm one raw result. Confirm calculates achievement and status. |
+| POST | `/results/grid` | M A | Save or confirm a department cycle grid |
 | GET | `/scores/grid` | M A | Query `cycleKey, departmentId?`; read-only team × KPI grid for the heatmap (latest status + achievement %) |
 | GET | `/scores/history` | self, M(team), A | Query `userId, kpiId`; series with target/threshold snapshots for trend charts |
 

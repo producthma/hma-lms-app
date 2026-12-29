@@ -1,6 +1,6 @@
 # Business Rules
 
-This is the **source of truth for behaviour**. Admins can write departments, users, and courses in the app. Managers and admins can write KPI definitions and exclusions in the app, and admins can change KPI course links. KPI results still arrive from a Google Sheet via a one-way sync (`SHEET_SYNC.md`). Sheet sync is still on, so the next sync can overwrite in-app department, user, KPI, and course edits. **Nobody enters scores in the app or the sheet**: people supply raw results in the sheet's `Actuals` tab and the app calculates achievement and status. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
+This is the **source of truth for behaviour**. Admins can write departments, users, and courses in the app. Managers and admins can write KPI definitions and exclusions in the app, and admins can change KPI course links. Managers can enter and correct KPI results for their own team, and admins can do this for every department. Employees only view. People enter the raw result, and the app calculates achievement and status. Sheet sync is still on, so the next sync can overwrite in-app department, user, KPI, course, and result edits. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
 
 ## 1. Cycles (`src/server/lib/cycles.ts`)
 
@@ -46,9 +46,9 @@ Managers can create and edit KPIs and exclusions for their own department. Admin
 - **Employee changes department (FR-2d):** old scores stay with the old KPIs (`KpiScore.departmentId` is a snapshot); the new department's KPIs apply from the next scores.
 - **Who can edit KPIs (FR-9):** a manager for their own department, and an admin for every department. Employees cannot edit. The app records the signed-in actor on each write.
 
-## 4. KPI scores from the sheet — FR-10 to FR-14
+## 4. KPI scores — FR-10 to FR-14
 
-**Nobody enters scores in the app.** The raw result for each employee, KPI and cycle is written in the sheet's `Actuals` tab (by HR/ops or any process that already writes to the sheet). The sync turns each row into a `KpiScore`.
+Managers and admins can enter a raw result in the app for one employee, KPI, and ended cycle, including a department cycle grid. A draft is stored separately and does not score or assign until it is confirmed. Nobody enters an achievement percent. The app calculates achievement and status with the existing scoring path. The sheet's `Actuals` tab can still create or change a confirmed score while sync stays on.
 
 For each valid Actuals row **with `final = TRUE`** (rows that are not final are ignored and counted on the Sync page, `NOT_FINAL`), in one transaction per score:
 1. Resolve the KPI via the row's optional `department` column (if given) or else the employee's current department, plus `kpiName`; the score is stored under that department (EC-U09); skip with an issue if unknown/archived/excluded/not final/cycle not ended/format mismatch.
@@ -58,9 +58,7 @@ For each valid Actuals row **with `final = TRUE`** (rows that are not final are 
 5. Run **auto-assignment** (§5) and **impact update** (§9) for this user + KPI.
 6. Queue a `KPI_SCORE_RECORDED` notification: **one summary per employee per sync** ("2 new KPI results were recorded for 2026-12"), not one per row.
 
-Employees see their scores as soon as the sync has run (PRD decision: visible immediately). Employees and managers have **read-only** views; there are no score-entry or score-import screens or endpoints.
-
-**Removed from the PRD scope:** FR-10 (managers entering scores), FR-11 (bulk/CSV entry in the app) and FR-13 (grace-period edits in the app) are replaced by this sheet-driven flow.
+Employees see their scores as soon as a result is confirmed. A correction keeps the score id and snapshot, recomputes achievement and status from that snapshot, re-runs auto-assignment without duplicating an assignment, recomputes impact, and notifies the employee. Historical cycles still follow the existing staleness guard, so confirming an old cycle does not assign training again.
 
 ## 5. Auto-assignment engine (`autoAssign.service.ts`) — FR-15 to FR-20a
 
@@ -255,7 +253,7 @@ Default period filter: last 90 days; presets 30/90/365 and custom range. All das
 | Create/edit users and departments | ✘ | ✘ | ✔ |
 | Create/edit KPIs and exclusions | ✘ | own department | ✔ |
 | Create/edit courses | ✘ | ✘ | ✔ |
-| Enter KPI results | ✘ (**sheet only** in this slice) | ✘ | ✘ |
+| Enter and correct KPI results | ✘ | own team | ✔ |
 | Edit the Google Sheet | by Google permissions | by Google permissions | by Google permissions |
 | Browse library, self-enroll, take assessments | ✔ | ✔ | ✔ |
 | Edit/remove assignments, reset attempts, add manual assignment | ✘ | team only | ✔ |
@@ -270,7 +268,7 @@ Implement every row as a unit-tested policy function. Route access is never deci
 
 ## 13. Audit log events
 
-`SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `KPI_CREATED`, `KPI_UPDATED`, `KPI_ARCHIVED`, `KPI_RESTORED`, `KPI_COURSE_LINKED`, `KPI_COURSE_UNLINKED`, `KPI_EXCLUSION_ADDED`, `KPI_EXCLUSION_REMOVED`, `COURSE_PUBLISHED_BY_SYNC`, `COURSE_CREATED`, `COURSE_UPDATED`, `COURSE_PUBLISHED`, `COURSE_ARCHIVED`, `COURSE_RESTORED`, `COURSE_CONTENT_ADDED`, `COURSE_CONTENT_UPDATED`, `COURSE_CONTENT_ARCHIVED`, `COURSE_ASSESSMENT_UPDATED`, `COURSE_QUESTION_ADDED`, `COURSE_QUESTION_UPDATED`, `COURSE_QUESTION_ARCHIVED`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`, `SYNC_RUN` (with summary), `SYNC_FORCED`. In-app department, user, KPI, and course writes store the human actor as `actorId`. Sync-originated events have `actorId = null` (or the admin who clicked "Sync now" in `reason`). Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
+`SCORE_CHANGED_BY_SYNC`, `RESULT_DRAFT_SAVED`, `SCORE_RECORDED`, `SCORE_CORRECTED`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `KPI_CREATED`, `KPI_UPDATED`, `KPI_ARCHIVED`, `KPI_RESTORED`, `KPI_COURSE_LINKED`, `KPI_COURSE_UNLINKED`, `KPI_EXCLUSION_ADDED`, `KPI_EXCLUSION_REMOVED`, `COURSE_PUBLISHED_BY_SYNC`, `COURSE_CREATED`, `COURSE_UPDATED`, `COURSE_PUBLISHED`, `COURSE_ARCHIVED`, `COURSE_RESTORED`, `COURSE_CONTENT_ADDED`, `COURSE_CONTENT_UPDATED`, `COURSE_CONTENT_ARCHIVED`, `COURSE_ASSESSMENT_UPDATED`, `COURSE_QUESTION_ADDED`, `COURSE_QUESTION_UPDATED`, `COURSE_QUESTION_ARCHIVED`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`, `SYNC_RUN` (with summary), `SYNC_FORCED`. In-app department, user, KPI, course, and result writes store the human actor as `actorId`. Sync-originated events have `actorId = null` (or the admin who clicked "Sync now" in `reason`). Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
 
 ## 14. Sheet sync
 

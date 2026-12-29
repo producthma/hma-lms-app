@@ -141,6 +141,8 @@ model User {
   updatedAt          DateTime   @updatedAt
 
   scores             KpiScore[] @relation("ScoreEmployee")
+  resultDrafts       KpiResultDraft[] @relation("DraftEmployee")
+  enteredDrafts      KpiResultDraft[] @relation("DraftEnteredBy")
   assignments        Assignment[] @relation("AssignmentUser")
   assignedByMe       Assignment[] @relation("AssignmentAssignedBy")
   notifications      Notification[]
@@ -189,6 +191,7 @@ model Kpi {
   courses       KpiCourseMapping[]
   exclusions    KpiExclusion[]
   scores        KpiScore[]
+  resultDrafts  KpiResultDraft[]
   impacts       ImpactRecord[]
   assignments   Assignment[]   @relation("AssignmentKpi")
 
@@ -205,7 +208,27 @@ model KpiExclusion {
   @@unique([kpiId, userId])
 }
 
-// Derived from the sheet's "Actuals" tab. Nobody enters scores in the app.
+// Unconfirmed raw results. Drafts do not score or assign until confirmed.
+model KpiResultDraft {
+  id           String   @id @default(cuid())
+  kpiId        String
+  kpi          Kpi      @relation(fields: [kpiId], references: [id])
+  userId       String
+  user         User     @relation("DraftEmployee", fields: [userId], references: [id])
+  departmentId String
+  cycleKey     String
+  value        Decimal  @db.Decimal(14, 4)
+  note         String?
+  enteredById  String
+  enteredBy    User     @relation("DraftEnteredBy", fields: [enteredById], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([kpiId, userId, cycleKey])
+  @@index([departmentId, cycleKey])
+}
+
+// Confirmed raw result. The app calculates achievement and status. Sheet sync can still overwrite the value.
 model KpiScore {
   id               String      @id @default(cuid())
   kpiId            String
