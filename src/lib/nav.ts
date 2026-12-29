@@ -28,7 +28,6 @@ export const adminLinks: NavItem[] = [
   { href: "/admin/courses", label: "Courses" },
   { href: "/admin/assignments", label: "Assignments" },
   { href: "/admin/reviews", label: "Reviews" },
-  { href: "/admin/sync", label: "Sync" },
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/settings", label: "Settings" },
   { href: "/admin/audit-log", label: "Audit Log" },

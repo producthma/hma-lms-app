@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { StatTile, SyncLabel } from "@/components/dashboard/widgets";
+import { StatTile } from "@/components/dashboard/widgets";
 import { Card, CardGrid, CardTitle } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -31,7 +31,6 @@ export default async function AdminDashboardPage() {
           </Button>
         }
       />
-      <SyncLabel lastSyncedAt={data.banner.lastSyncedAt} stale={data.banner.stale} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile label="Active users" value={data.tiles.activeUsers} />
         <StatTile label="Active learners" value={data.tiles.activeLearners} />

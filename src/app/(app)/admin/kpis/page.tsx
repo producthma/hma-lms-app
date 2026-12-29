@@ -1,12 +1,10 @@
 import { redirect } from "next/navigation";
 
 import { KpiCreateForm } from "@/components/kpis/kpi-forms";
-import { KpiSyncBanner } from "@/components/kpis/kpi-sync-banner";
 import { KpisBrowser } from "@/components/kpis/kpis-browser";
 import { NativeSelect } from "@/components/shared/native-select";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { syncedAtDescription } from "@/lib/synced-at";
 import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { listKpiEditOptions, listKpis } from "@/server/services/kpi.service";
@@ -30,8 +28,7 @@ export default async function AdminKpisPage({
   const visible = departmentId ? kpis.filter((kpi) => kpi.department.id === departmentId) : kpis;
   return (
     <section className={uiTokens.page}>
-      <PageHeader title="KPIs" description={await syncedAtDescription()} />
-      <KpiSyncBanner />
+      <PageHeader title="KPIs" />
       <KpiCreateForm departments={departments} />
       <form method="get" className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="view" value={view} />

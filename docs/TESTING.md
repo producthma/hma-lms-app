@@ -5,11 +5,11 @@
 | Layer | Tool | What |
 |---|---|---|
 | Unit | Vitest | Pure functions: `scoring.ts`, `cycles.ts`, sheet row parsers/validators, policies, formatters |
-| Integration | Vitest + real Postgres (test DB, reset per suite) | `runSync` with a **fake `SheetReader`** (fixture tabs), services, transactions, constraints, auto-assign, deactivation, impact |
+| Integration | Vitest + real Postgres (test DB, reset per suite) | App services, transactions, constraints, auto-assign, deactivation, impact, and a check that sheet sync no longer applies |
 | API | Vitest + route handler calls | Auth, validation, envelope, role access matrix |
 | E2E | Playwright | Main flows per role |
 
-Use a dedicated test database (`DATABASE_URL_TEST`), run migrations before the suite, truncate between tests. Provide sheet fixtures (`tests/fixtures/sheet/*.ts`: a `buildSheet({users, kpis, actuals, ...})` helper that returns tab rows) rather than inserting rows directly, so tests exercise the real sync path. Factories (`makeAssignment`, `makeAttempt`) are fine for app-owned data.
+Use a dedicated test database (`DATABASE_URL_TEST`), run migrations before the suite, truncate between tests. Insert departments, users, KPIs, courses, and results directly. A cutover test confirms `runSync` leaves those records unchanged.
 
 Every row in `docs/edge-cases.md` with status **Covered** or **Default** must have a test whose name contains its ID (for example `EC-A08 does not assign from backfilled history`).
 
@@ -28,7 +28,7 @@ Every row in `docs/edge-cases.md` with status **Covered** or **Default** must ha
 - Result drafts do not create a score or assignment. Confirming a raw value uses the existing scoring path. A correction keeps the score id and snapshot, and audits the human actor.
 - Admin course writes keep course, content, and question ids, keep viewed marks after reorder, keep in-progress attempt questions, refuse publish without content and a valid assessment, archive instead of deleting, and audit the admin.
 - Admin department and user writes keep ids, audit the admin, refuse a save that leaves no active admin, and cancel open assignments on deactivate.
-- Only admins can run "Sync now" and read sync issues.
+- Only admins can call the old sync endpoints. `POST /sync/run` is refused because sheet sync no longer applies.
 - Deactivated user's existing session is rejected.
 - `/api/cron/daily` rejects missing/invalid secret.
 - ADMIN login lands on /admin.

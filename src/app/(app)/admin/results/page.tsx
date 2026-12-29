@@ -6,7 +6,6 @@ import { NativeSelect } from "@/components/shared/native-select";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { syncedAtDescription } from "@/lib/synced-at";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { getResultGrid, listResultDepartments } from "@/server/services/result.service";
@@ -29,7 +28,7 @@ export default async function AdminResultsPage({
   const grid = departmentId ? await getResultGrid(actor, { departmentId, cycleKey: cycleKey || undefined }) : null;
   return (
     <section className={uiTokens.page}>
-      <PageHeader title="Results" description={await syncedAtDescription()} />
+      <PageHeader title="Results" />
       <ResultSyncBanner />
       <form method="get" className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">

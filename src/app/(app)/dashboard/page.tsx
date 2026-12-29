@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { KpiCard, StatTile, SyncLabel } from "@/components/dashboard/widgets";
+import { KpiCard, StatTile } from "@/components/dashboard/widgets";
 import { BackLink } from "@/components/shared/back-link";
 import { Card, CardGrid, CardTitle } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
@@ -43,7 +43,6 @@ export function EmployeeDashboard({
         title={data.user.name}
         description={data.user.department ?? "Employee dashboard"}
       />
-      <SyncLabel lastSyncedAt={data.banner.lastSyncedAt} stale={data.banner.stale} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile label="Open training" value={data.training.length} />
         <StatTile label="Due soon" value={data.attention.length} />

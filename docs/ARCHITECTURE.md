@@ -14,7 +14,7 @@
 | Forms | React Hook Form + Zod resolver | |
 | Data fetching | TanStack Query on client; server components for first load | |
 | Email | Nodemailer (SMTP) behind a `Mailer` interface | Console transport in dev |
-| Google Sheets | `googleapis` (Sheets API, readonly scope) behind a `SheetReader` interface | One-way sync, see `SHEET_SYNC.md` |
+| Google Sheets | Unused after cutover | Sheet sync no longer applies |
 | File storage | `StorageProvider` interface: local disk (dev), S3-compatible (prod) | **Only for employee submission files**; course content is links |
 | Scheduled jobs | Authenticated route `/api/cron/daily` triggered by platform cron | Secret in `CRON_SECRET` |
 | CSV/Excel | `papaparse`, `exceljs` | Report exports and the sync issues CSV (no data import from files) |
@@ -77,7 +77,7 @@
 2. **Services own logic and transactions.** Multi-step writes (save score + auto-assign + notify, remove user, complete assignment) use `prisma.$transaction`. Notifications' emails are sent **after** commit.
 3. **Policies own authorization.** Every service entry point receives an `actor` (`{id, role, departmentId}`) and calls a policy such as `canViewUser(actor, targetUserId)`. Never trust role from the client.
 4. **Pure functions for calculations:** `scoring.ts` (achievement, status), `cycles.ts` (cycle keys, boundaries, parsing). Unit-test these heavily.
-5. **Sheet-managed data is written only by the sync services** (`src/server/services/sheetSync`). No API route, page or other service may create/update users, departments, KPIs, courses, questions, links or scores.
+5. **Master data is written by the app services.** Sheet sync no longer applies, so it must not create or overwrite departments, users, KPIs, courses, or scores.
 6. **No duplicated rules:** business constants (default deadline, pass %, overload N) come from the `Setting` table via `settings.ts` with defaults in code.
 
 ## 4. Authentication and sessions
@@ -117,7 +117,7 @@
 
 ## 9. Scheduled jobs
 
-- `POST /api/cron/sync` every 10 minutes: the Google Sheets sync (`SHEET_SYNC.md`).
+- `POST /api/cron/sync` returns that sheet sync is stopped and does not change records.
 - `POST /api/cron/daily` once a day at 08:00 in the configured timezone: reminders, overdue alerts, token cleanup (`BUSINESS_RULES.md` §10).
 
 Both use `Authorization: Bearer $CRON_SECRET` and must be **idempotent**.

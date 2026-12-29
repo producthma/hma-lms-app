@@ -23,7 +23,6 @@ describe("admin-only role", () => {
       "Courses",
       "Assignments",
       "Reviews",
-      "Sync",
       "Reports",
       "Settings",
       "Audit Log",

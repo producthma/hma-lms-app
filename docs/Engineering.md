@@ -74,7 +74,7 @@ No technology constraints were given; these are defaults chosen for a small inte
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | Google Sheet is the master; sync is one-way and read-only | Organisation already works in sheets; avoids conflicts and double entry |
+| D1 | The app is the master after the 2026-12-29 cutover; sheet sync no longer applies | In-app writes are live, and the next sync must not overwrite them |
 | D2 | Nobody enters scores; the app calculates them from raw results | Consistent, auditable, no manual errors in calculation |
 | D3 | Only Critical results trigger training; all mapped courses assigned, no cap | Simple, predictable; overload visible via warning |
 | D4 | Business logic only in services; handlers are thin; policies authorize | Testability and consistent security |

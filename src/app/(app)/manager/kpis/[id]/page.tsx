@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
 import { KpiEditor, KpiExclusionEditor } from "@/components/kpis/kpi-forms";
-import { KpiSyncBanner } from "@/components/kpis/kpi-sync-banner";
 import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
@@ -9,7 +8,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { syncedAtDescription } from "@/lib/synced-at";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
@@ -46,9 +44,8 @@ export default async function ManagerKpiDetailPage({
       <BackLink href="/manager/kpis">Back to KPIs</BackLink>
       <PageHeader
         title={kpi.name}
-        description={`${kpi.department.name} · ${await syncedAtDescription()}`}
+        description={kpi.department.name}
       />
-      <KpiSyncBanner />
       <KpiEditor
         kpi={{
           id: kpi.id,

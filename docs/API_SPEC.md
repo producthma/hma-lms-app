@@ -119,11 +119,11 @@ Course content items are **links**; there is no content upload or file-serving e
 | GET | `/settings` | A | |
 | PUT | `/settings/:key` | A | Validates by key (passPct 1–100, overloadWarnAt ≥ 1, etc.); audited |
 | POST | `/cron/daily` | secret | `Authorization: Bearer $CRON_SECRET`; idempotent |
-| POST | `/cron/sync` | secret | Scheduled sheet sync (every `SYNC_INTERVAL_MINUTES`); idempotent |
-| POST | `/sync/run` | A | "Sync now"; body `{force?: boolean}`; rate limited 1/min; returns the `SyncRun` |
-| GET | `/sync/runs` | A | History, newest first |
-| GET | `/sync/runs/:id` | A | Summary + paginated issues; `?format=csv` downloads issues |
-| GET | `/sync/status` | A (M, E: only `lastSyncedAt`) | Latest run status and time, used for the "Data last synced at" label |
+| POST | `/cron/sync` | secret | Returns that sheet sync is stopped. Does not change records |
+| POST | `/sync/run` | A | Refused. Sheet sync no longer applies |
+| GET | `/sync/runs` | A | Historical sync runs, newest first |
+| GET | `/sync/runs/:id` | A | Historical summary + issues; `?format=csv` downloads issues |
+| GET | `/sync/status` | A (M, E: only `lastSyncedAt`) | Historical latest run time. Pages no longer show a stale-sheet banner |
 
 ## 9. Representative payloads
 

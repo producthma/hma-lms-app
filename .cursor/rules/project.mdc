@@ -7,7 +7,7 @@ alwaysApply: true
 
 Internal HR app for ~105 employees. KPI scores drive auto-assigned training. Roles: EMPLOYEE, MANAGER (department heads), ADMIN.
 
-**A Google Sheet is the master for users, departments, KPIs, courses, quiz questions, KPI→course links and KPI results (`Actuals`). Sync is one-way and read-only. Nobody enters scores anywhere; the app calculates achievement % and status from the raw results.**
+**The app is the master for users, departments, KPIs, courses, quiz questions, KPI→course links and KPI results. Sheet sync no longer applies. Nobody enters a score percent; the app calculates achievement % and status from the raw results.**
 
 ## Source of truth
 - Why and what: `docs/Problem statement.md`; overview: `docs/Engineering.md`; unusual cases: `docs/edge-cases.md` (implement and test every Covered/Default row; use the ID in test names).
@@ -19,7 +19,7 @@ Internal HR app for ~105 employees. KPI scores drive auto-assigned training. Rol
 Next.js App Router + TypeScript (strict), Prisma + PostgreSQL, NextAuth credentials, Zod, Tailwind + shadcn/ui, Recharts, TanStack Query, React Hook Form, Vitest, Playwright.
 
 ## Non-negotiable rules
-0. **Sheet-managed data is read-only in the app.** Users, departments, KPIs, exclusions, courses, content, questions, links and scores are written ONLY by `src/server/services/sheetSync`. Never add create/update/delete endpoints, forms or imports for them, and never write to the Google Sheet.
+0. **The app owns master data.** Admins write departments, users, and courses. Managers and admins write KPIs, exclusions, and results. Sheet sync must not apply or overwrite those records.
 1. **Layering:** route handlers are thin (auth → Zod → service → envelope). Business logic only in `src/server/services`. Authorization only in `src/server/policies` and called from services. No Prisma in components or handlers.
 2. **Authorization on every read and write.** Never trust role or ids from the client. Managers are scoped to their team (`managerId`) and own department. Add a negative test for every scoped endpoint.
 3. **Transactions:** each synced score + auto-assign + impact update + audit happen in one `prisma.$transaction`. Send emails after commit; email failure never rolls back.

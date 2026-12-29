@@ -25,10 +25,8 @@ function dedicatedTestUrl(): string {
 }
 
 const events = [
-  "SCORE_CHANGED_BY_SYNC",
-  "KPI_CREATED_BY_SYNC",
-  "KPI_UPDATED_BY_SYNC",
-  "COURSE_PUBLISHED_BY_SYNC",
+  "SCORE_RECORDED",
+  "SCORE_CORRECTED",
   "ASSIGNMENT_CREATED_MANUAL",
   "ASSIGNMENT_AUTO_CREATED",
   "ASSIGNMENT_UPDATED",
@@ -42,8 +40,6 @@ const events = [
   "USER_EMAIL_CHANGED",
   "ROLE_CHANGED",
   "SETTING_CHANGED",
-  "SYNC_RUN",
-  "SYNC_FORCED",
 ] as const;
 
 describe("audit events are written when triggered", () => {
@@ -62,124 +58,135 @@ describe("audit events are written when triggered", () => {
     await prisma.$disconnect();
   });
 
-  it("writes every BUSINESS_RULES section 13 event when its action runs", async () => {
-    const sales = `Sales ${stamp}`;
-    const support = `Support ${stamp}`;
-    const adminEmail = `admin-${stamp}@example.com`;
-    const managerEmail = `mgr-${stamp}@example.com`;
-    const supportManagerEmail = `smgr-${stamp}@example.com`;
-    const employeeEmail = `emp-${stamp}@example.com`;
-    const reader = sheetReader({
-      sales,
-      support,
-      adminEmail,
-      managerEmail,
-      supportManagerEmail,
-      employeeEmail,
-      employeeRole: "EMPLOYEE",
-      employeeStatus: "ACTIVE",
-      employeeDept: sales,
-      kpiTarget: "100",
-      actual: "90",
-    });
-
+  it("writes every current BUSINESS_RULES section 13 event when its action runs", async () => {
+    const { createDepartment } = await import("@/server/services/department.service");
+    const { createUser, deactivateUser, reactivateUser, updateUser } = await import("@/server/services/user.service");
+    const { createKpi, linkKpiCourse } = await import("@/server/services/kpi.service");
+    const { createCourse, addCourseContent, saveCourseAssessment, updateCourse } = await import("@/server/services/course.service");
+    const { confirmResult } = await import("@/server/services/result.service");
+    const { assignTraining, removeAssignment, resetAttempts, updateAssignment } = await import("@/server/services/assignment.service");
+    const { gradeSubmission } = await import("@/server/services/attempt.service");
+    const { updateSetting } = await import("@/server/services/settings.service");
     const { runSync } = await import("@/server/services/sheetSync/runSync");
-    await runSync({ trigger: "MANUAL", reader, now: new Date("2026-12-15T00:00:00.000Z") });
 
-    const admin = await prisma.user.findUniqueOrThrow({ where: { email: adminEmail } });
-    const employee = await prisma.user.findUniqueOrThrow({ where: { email: employeeEmail } });
-    const course = await prisma.course.findFirstOrThrow({ where: { courseCode: `C-${stamp}` } });
-    const actor = { id: admin.id, role: "ADMIN" as const, departmentId: null };
-
-    await runSync({
-      trigger: "MANUAL",
-      actorId: admin.id,
-      reader: sheetReader({
-        sales,
-        support,
-        adminEmail,
-        managerEmail,
-        supportManagerEmail,
-        employeeEmail,
-        employeeRole: "EMPLOYEE",
-        employeeStatus: "ACTIVE",
-        employeeDept: sales,
-        kpiTarget: "120",
-        actual: "40",
-      }),
-      now: new Date("2026-12-15T00:00:00.000Z"),
+    const adminUser = await prisma.user.create({
+      data: { email: `admin-${stamp}@example.com`, name: "Admin", role: "ADMIN", status: "ACTIVE" },
     });
+    const actor = { id: adminUser.id, role: "ADMIN" as const, departmentId: null };
+    const sales = await createDepartment(actor, { name: `Sales ${stamp}` });
+    const support = await createDepartment(actor, { name: `Support ${stamp}` });
+    const manager = await createUser(actor, {
+      name: "Manager",
+      email: `mgr-${stamp}@example.com`,
+      role: "MANAGER",
+      departmentId: sales.id,
+      managerId: null,
+      jobTitle: "Lead",
+      employeeCode: `M-${stamp}`,
+    });
+    const supportManager = await createUser(actor, {
+      name: "Support Manager",
+      email: `smgr-${stamp}@example.com`,
+      role: "MANAGER",
+      departmentId: support.id,
+      managerId: null,
+      jobTitle: "Lead",
+      employeeCode: `SM-${stamp}`,
+    });
+    const employee = await createUser(actor, {
+      name: "Employee",
+      email: `emp-${stamp}@example.com`,
+      role: "EMPLOYEE",
+      departmentId: sales.id,
+      managerId: manager.id,
+      jobTitle: "Rep",
+      employeeCode: `E-${stamp}`,
+    });
+
+    const kpi = await createKpi(actor, {
+      departmentId: sales.id,
+      name: `Calls ${stamp}`,
+      unit: "count",
+      direction: "HIGHER_IS_BETTER",
+      target: 100,
+      thresholdPct: 80,
+      frequency: "MONTHLY",
+    });
+    const course = await createCourse(actor, {
+      courseCode: `C-${stamp}`,
+      title: "Course",
+      category: "Sales",
+      durationMinutes: 30,
+    });
+    await addCourseContent(actor, course.id, {
+      type: "LINK",
+      title: "Guide",
+      url: "https://example.com/guide",
+    });
+    await saveCourseAssessment(actor, course.id, { type: "SUBMISSION", maxAttempts: 3 });
+    await updateCourse(actor, course.id, { status: "PUBLISHED" });
+    await linkKpiCourse(actor, kpi.id, { courseId: course.id });
+
+    await confirmResult(actor, {
+      userId: employee.id,
+      kpiId: kpi.id,
+      cycleKey: "2026-11",
+      value: 90,
+    });
+    await confirmResult(actor, {
+      userId: employee.id,
+      kpiId: kpi.id,
+      cycleKey: "2026-11",
+      value: 40,
+    });
+
+    const before = {
+      departments: await prisma.department.count(),
+      users: await prisma.user.count(),
+      kpis: await prisma.kpi.count(),
+      courses: await prisma.course.count(),
+      scores: await prisma.kpiScore.count(),
+      assignments: await prisma.assignment.count(),
+    };
+    await expect(runSync({ trigger: "MANUAL", actorId: adminUser.id })).resolves.toEqual({ stopped: true });
+    expect(await prisma.department.count()).toBe(before.departments);
+    expect(await prisma.user.count()).toBe(before.users);
+    expect(await prisma.kpi.count()).toBe(before.kpis);
+    expect(await prisma.course.count()).toBe(before.courses);
+    expect(await prisma.kpiScore.count()).toBe(before.scores);
+    expect(await prisma.assignment.count()).toBe(before.assignments);
 
     const renamed = `emp2-${stamp}@example.com`;
-    await runSync({
-      trigger: "MANUAL",
-      actorId: admin.id,
-      reader: sheetReader({
-        sales,
-        support,
-        adminEmail,
-        managerEmail,
-        supportManagerEmail,
-        employeeEmail: renamed,
-        employeeCode: `E-${stamp}`,
-        employeeRole: "MANAGER",
-        employeeStatus: "ACTIVE",
-        employeeDept: support,
-        kpiTarget: "120",
-        actual: "40",
-      }),
-      now: new Date("2026-12-15T00:00:00.000Z"),
+    await updateUser(actor, employee.id, { email: renamed });
+    await updateUser(actor, employee.id, {
+      role: "MANAGER",
+      departmentId: support.id,
+      managerId: null,
     });
+    await deactivateUser(actor, employee.id);
+    await reactivateUser(actor, employee.id);
+    void supportManager;
 
-    await runSync({
-      trigger: "MANUAL",
-      actorId: admin.id,
-      reader: sheetReader({
-        sales,
-        support,
-        adminEmail,
-        managerEmail,
-        supportManagerEmail,
-        employeeEmail: renamed,
-        employeeCode: `E-${stamp}`,
-        employeeRole: "MANAGER",
-        employeeStatus: "INACTIVE",
-        employeeDept: support,
-        kpiTarget: "120",
-        actual: "40",
-      }),
-      now: new Date("2026-12-15T00:00:00.000Z"),
+    const learner = await createUser(actor, {
+      name: "Learner",
+      email: `keep1-${stamp}@example.com`,
+      role: "EMPLOYEE",
+      departmentId: sales.id,
+      managerId: manager.id,
+      employeeCode: `K1-${stamp}`,
     });
-
-    await runSync({
-      trigger: "MANUAL",
-      actorId: admin.id,
-      force: true,
-      reader: sheetReader({
-        sales,
-        support,
-        adminEmail,
-        managerEmail,
-        supportManagerEmail,
-        employeeEmail: renamed,
-        employeeCode: `E-${stamp}`,
-        employeeRole: "MANAGER",
-        employeeStatus: "ACTIVE",
-        employeeDept: support,
-        kpiTarget: "120",
-        actual: "40",
-      }),
-      now: new Date("2026-12-15T00:00:00.000Z"),
+    const manualCourse = await createCourse(actor, {
+      courseCode: `M-${stamp}`,
+      title: "Manual course",
+      category: "Sales",
     });
-
-    const learner = await prisma.user.findUniqueOrThrow({ where: { email: `keep1-${stamp}@example.com` } });
-    const manualCourse = await prisma.course.create({
-      data: { courseCode: `M-${stamp}`, title: "Manual course", category: "Sales", status: "PUBLISHED" },
+    await addCourseContent(actor, manualCourse.id, {
+      type: "LINK",
+      title: "Notes",
+      url: "https://example.com/notes",
     });
-    await prisma.assessment.create({
-      data: { courseId: manualCourse.id, type: "SUBMISSION", maxAttempts: 3 },
-    });
-    const { assignTraining, removeAssignment, resetAttempts, updateAssignment } = await import("@/server/services/assignment.service");
+    await saveCourseAssessment(actor, manualCourse.id, { type: "SUBMISSION", maxAttempts: 3 });
+    await updateCourse(actor, manualCourse.id, { status: "PUBLISHED" });
     const created = await assignTraining(actor, { userId: learner.id, courseId: manualCourse.id });
     await updateAssignment(actor, created.id, { mandatory: false });
     await prisma.assignment.update({ where: { id: created.id }, data: { status: "FAILED", attemptsUsed: 3 } });
@@ -191,14 +198,8 @@ describe("audit events are written when triggered", () => {
       data: { assignmentId: graded.id, attemptNo: 1, passPctAtStart: 70, status: "SUBMITTED", submittedAt: new Date() },
     });
     await prisma.assignment.update({ where: { id: graded.id }, data: { status: "PENDING_REVIEW", attemptsUsed: 1 } });
-    const { gradeSubmission } = await import("@/server/services/attempt.service");
     await gradeSubmission(actor, attempt.id, 80, "Good");
-
-    const { updateSetting } = await import("@/server/services/settings.service");
     await updateSetting(actor, "passPct", 75);
-
-    expect(employee.id).toBeTruthy();
-    expect(course.id).toBeTruthy();
   });
 
   for (const action of events) {
@@ -208,64 +209,3 @@ describe("audit events are written when triggered", () => {
     });
   }
 });
-
-function sheetReader(input: {
-  sales: string;
-  support: string;
-  adminEmail: string;
-  managerEmail: string;
-  supportManagerEmail: string;
-  employeeEmail: string;
-  employeeCode?: string;
-  employeeRole: string;
-  employeeStatus: string;
-  employeeDept: string;
-  kpiTarget: string;
-  actual: string;
-}) {
-  const stamp = input.sales.replace("Sales ", "");
-  return {
-    async readTabs() {
-      return {
-        Departments: [
-          ["name", "managerEmail"],
-          [input.sales, input.managerEmail],
-          [input.support, input.supportManagerEmail],
-        ],
-        Users: [
-          ["email", "name", "role", "department", "managerEmail", "jobTitle", "employeeCode", "status"],
-          [input.adminEmail, "Admin", "ADMIN", "", "", "", `A-${stamp}`, "ACTIVE"],
-          [input.managerEmail, "Manager", "MANAGER", input.sales, "", "", `M-${stamp}`, "ACTIVE"],
-          [input.supportManagerEmail, "Support Manager", "MANAGER", input.support, "", "", `SM-${stamp}`, "ACTIVE"],
-          [input.employeeEmail, "Employee", input.employeeRole, input.employeeDept, input.managerEmail, "", input.employeeCode ?? `E-${stamp}`, input.employeeStatus],
-          [`keep1-${stamp}@example.com`, "Keep 1", "EMPLOYEE", input.sales, input.managerEmail, "", `K1-${stamp}`, "ACTIVE"],
-          [`keep2-${stamp}@example.com`, "Keep 2", "EMPLOYEE", input.sales, input.managerEmail, "", `K2-${stamp}`, "ACTIVE"],
-          [`keep3-${stamp}@example.com`, "Keep 3", "EMPLOYEE", input.sales, input.managerEmail, "", `K3-${stamp}`, "ACTIVE"],
-          [`keep4-${stamp}@example.com`, "Keep 4", "EMPLOYEE", input.sales, input.managerEmail, "", `K4-${stamp}`, "ACTIVE"],
-        ],
-        KPIs: [
-          ["department", "kpiname", "unit", "direction", "target", "thresholdpct", "frequency", "status"],
-          [input.sales, `Calls ${stamp}`, "count", "HIGHER_IS_BETTER", input.kpiTarget, "80", "MONTHLY", "ACTIVE"],
-        ],
-        Courses: [
-          ["coursecode", "title", "category", "status", "assessmenttype", "durationminutes"],
-          [`C-${stamp}`, "Course", "Sales", "PUBLISHED", "SUBMISSION", "30"],
-        ],
-        CourseContent: [
-          ["coursecode", "position", "type", "title", "url"],
-          [`C-${stamp}`, "1", "LINK", "Guide", "https://example.com/guide"],
-        ],
-        QuizQuestions: [["coursecode", "questionno", "question", "optiona", "optionb", "correctoption"]],
-        KpiCourseLinks: [
-          ["department", "kpiname", "coursecode"],
-          [input.sales, `Calls ${stamp}`, `C-${stamp}`],
-        ],
-        KpiExclusions: [["department", "kpiname", "employeeemail"]],
-        Actuals: [
-          ["employeeemail", "kpiname", "cyclekey", "value", "final", "department"],
-          [input.employeeEmail.includes("emp2-") ? input.managerEmail : input.employeeEmail, `Calls ${stamp}`, "2026-11", input.actual, "TRUE", input.sales],
-        ],
-      };
-    },
-  };
-}
