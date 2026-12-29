@@ -62,17 +62,23 @@ export default async function LibraryPage({
           <SectionHeading>Categories</SectionHeading>
           <CardGrid>
             {categories.map((item) => {
-              const count = all.filter((course) => course.category === item).length;
+              const inCategory = all.filter((course) => course.category === item);
+              const count = inCategory.length;
+              const skills = [...new Set(inCategory.flatMap((course) => course.skillTags))].slice(0, 3);
               const href = `/library?category=${encodeURIComponent(item)}&view=${view}`;
+              const summary = skills.length > 0
+                ? `${count} course${count === 1 ? "" : "s"} · ${skills.join(", ")}`
+                : `${count} published course${count === 1 ? "" : "s"}`;
               return (
                 <Card key={item}>
                   <div className="flex items-start gap-3">
                     <IconTile icon={BookOpen} />
-                    <div>
-                      <CardTitle>
-                        <Link className={uiTokens.link} href={href}>{item}</Link>
-                      </CardTitle>
-                      <p className="text-sm tabular-nums text-muted-foreground">{count} course{count === 1 ? "" : "s"}</p>
+                    <div className="min-w-0 space-y-2">
+                      <CardTitle>{item}</CardTitle>
+                      <p className="text-sm text-muted-foreground">{summary}</p>
+                      <Link className={`inline-flex min-h-11 items-center text-sm md:min-h-8 ${uiTokens.link}`} href={href}>
+                        Explore
+                      </Link>
                     </div>
                   </div>
                 </Card>
@@ -81,7 +87,7 @@ export default async function LibraryPage({
           </CardGrid>
         </div>
       ) : null}
-      <form className="grid gap-3 md:grid-cols-3" method="get">
+      <form key={`${q}|${category}|${skill}|${format}|${durationMax}|${kpiId}|${sort}|${view}`} className="grid gap-3 md:grid-cols-3" method="get">
         <input type="hidden" name="view" value={view} />
         <div className="space-y-1">
           <Label htmlFor="library-q">Search</Label>

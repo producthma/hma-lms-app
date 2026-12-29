@@ -61,13 +61,16 @@ export function EmployeeDashboard({
           </Button>
         }
       >
-        <div className="min-w-64 rounded-[18px] bg-white p-4 text-primary">
+        <div className="w-full max-w-xs rounded-[18px] bg-white p-5 text-primary sm:w-72">
           <p className="text-sm text-muted-foreground">Your progress</p>
-          <div className="mt-3 flex items-center gap-4">
+          <div className="mt-4 flex items-center gap-5">
             <div className="shrink-0">
               <ProgressRing value={completionPct} label="Training completion" />
             </div>
-            <p className="text-sm leading-snug tabular-nums">{completedCount} of {trackedCount} courses completed</p>
+            <p className="min-w-0 text-sm leading-6 tabular-nums">
+              <span className="block">{completedCount} of {trackedCount}</span>
+              <span className="block">courses completed</span>
+            </p>
           </div>
         </div>
       </Banner>

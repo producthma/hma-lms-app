@@ -93,7 +93,7 @@ export function AppShell({
     <div className="flex min-h-screen flex-col">
       <a className="sr-only focus:not-sr-only focus:absolute focus:p-2" href="#main">Skip to content</a>
       <div className="flex min-h-screen">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground md:sticky md:top-0 md:flex md:h-screen">
         <BrandMark />
         <div className="mt-6 flex-1 overflow-y-auto">
           <NavLinks links={links} />
