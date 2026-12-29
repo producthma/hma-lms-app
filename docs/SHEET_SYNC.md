@@ -1,6 +1,6 @@
 # Google Sheets One-Way Sync
 
-The Google Sheet is still synced, and it remains the master for KPIs, the course catalogue and KPI results. Admins can now create and edit departments and users in the app, but sync is still on, so the next sync can overwrite those edits. The web app never writes to the sheet. Nobody enters a score percent; achievement and status are calculated from the raw result.
+The Google Sheet is still synced, and it remains the master for the course catalogue and KPI results. Admins can create and edit departments and users in the app. Managers and admins can create and edit KPI definitions and exclusions, and admins can change KPI course links. Sync is still on, so the next sync can overwrite those edits. The web app never writes to the sheet. Nobody enters a score percent; achievement and status are calculated from the raw result.
 
 **What stays in the app only (never in the sheet):** assignments, content progress, quiz/submission attempts, grades, impact records, notifications, audit log, passwords, personal settings. Managers still edit assignments (deadline, remove, reset attempts) and grade submissions in the app.
 
@@ -157,7 +157,7 @@ runSync(trigger, actor?):
 ### Rules per entity
 
 - **Upsert by natural key** (users by email; departments by name; KPIs by department+name; courses by `courseCode`; content by courseCode+position; questions by courseCode+questionNo; scores by employee+KPI+cycle). A re-run with identical data changes nothing (idempotent).
-- **Sheet always wins** for sheet-managed fields. In-app edit screens for these entities are read-only.
+- **Sheet always wins** for fields the sync still writes. Departments, users, KPIs, course links, and exclusions can be edited in the app, and the next sync can overwrite those edits. Courses, content, questions, and Actuals stay read-only in the app.
 - **Nothing is hard-deleted by sync.** A key that disappears from the sheet is reported as `MISSING_FROM_SHEET` in the sync summary and left untouched. Removal happens through `status`:
   - Users `INACTIVE` → deactivate flow from `BUSINESS_RULES.md` §8 (assignments cancelled, history kept, login blocked).
   - KPIs `ARCHIVED`, courses `ARCHIVED`.
@@ -191,11 +191,11 @@ runSync(trigger, actor?):
 
 ## 7. Data the sync touches (and does not)
 
-| Sheet-managed (read-only in the app) | App-owned (never overwritten by sync) |
+| Still written by sync | App-owned (never overwritten by sync) |
 |---|---|
-| Departments, department heads | Passwords, notification preferences |
-| Users (name, role, department, manager, status, ...) | Assignments, deadlines edited by managers, removal reasons |
-| KPIs, KPI→course links, exclusions | Content progress, attempts, grades, feedback |
+| Departments, department heads (also editable in the app) | Passwords, notification preferences |
+| Users (name, role, department, manager, status, ...) (also editable in the app) | Assignments, deadlines edited by managers, removal reasons |
+| KPIs, KPI→course links, exclusions (also editable in the app) | Content progress, attempts, grades, feedback |
 | Courses, content, quiz questions | Impact records, notifications, audit log |
 | Actuals (raw KPI results) → derived scores | Calculated scores' derived fields (recomputed by the app) |
 
@@ -209,7 +209,7 @@ runSync(trigger, actor?):
 
 ## 9. Who may edit the sheet (permissions)
 
-Because the sheet is the master, **sheet permissions are the access control for this data.** Set them in Google Sheets (protected sheets/ranges) and keep the list in the sheet runbook:
+Until cutover, the sheet can still overwrite in-app edits. Sheet permissions still matter for the tabs the sync writes. Set them in Google Sheets (protected sheets/ranges) and keep the list in the sheet runbook:
 
 | Tab | Who may edit | Why |
 |---|---|---|

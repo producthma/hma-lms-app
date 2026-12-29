@@ -1,6 +1,6 @@
 # UI Specification
 
-**Data note:** admins can create and edit departments and users in the app. KPIs, courses and scores still come from the Google Sheet and stay read-only in this slice. Sheet sync is still on, so the next sync can overwrite department and user edits until cutover. Screens that show synced data still display a small "Data last synced at ..." label. Nobody enters a score percent.
+**Data note:** admins can create and edit departments and users in the app. Managers and admins can create and edit KPI definitions and exclusions. Admins can link and unlink KPI courses. Courses and scores still come from the Google Sheet and stay read-only in this slice. Sheet sync is still on, so the next sync can overwrite department, user, and KPI edits until cutover. Screens that show synced data still display a small "Data last synced at ..." label. Nobody enters a score percent.
 
 Design goals: clean, dense-but-readable HR dashboard; works on desktop first and is usable on mobile browsers. Use shadcn/ui components, Tailwind, lucide icons, Recharts. Light theme required; dark mode optional.
 
@@ -10,8 +10,8 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 - **Navigation by role:**
   - Each role sees only its own menu. Admins do NOT get personal pages; if someone is also a manager or employee, they use a separate account for that.
   - Employee: Dashboard, My KPIs, My Training, Library, Notifications.
-  - Manager: everything an employee sees, plus Team Dashboard, Team, KPIs (view), Assignments, Reviews.
-  - Admin (starts on Org Dashboard): Org Dashboard, Users, Departments, KPIs (view), Courses, Assignments (org-wide), Reviews (only submissions no manager can grade), Sync, Reports, Settings, Audit Log, Notifications (admin alerts such as failed syncs and role changes). No My KPIs, My Training, Library, Team Dashboard or Team.
+  - Manager: everything an employee sees, plus Team Dashboard, Team, KPIs, Assignments, Reviews.
+  - Admin (starts on Org Dashboard): Org Dashboard, Users, Departments, KPIs, Courses, Assignments (org-wide), Reviews (only submissions no manager can grade), Sync, Reports, Settings, Audit Log, Notifications (admin alerts such as failed syncs and role changes). No My KPIs, My Training, Library, Team Dashboard or Team.
 - **Landing page after login:** Employee -> /dashboard, Manager -> /manager, Admin -> /admin (Org Dashboard). An admin who opens an employee-only page is redirected to /admin.
 - **Status colours (consistent everywhere):** ON_TRACK green, AT_RISK amber, CRITICAL red; assignment statuses: Assigned (blue), In progress (indigo), Pending review (purple), Completed (green), Failed (red), Overdue (red outline badge), Removed/Cancelled (grey). Always pair colour with text/icon (accessibility).
 - **Every list page** has: search, filters, sort, pagination, empty state, loading skeleton, error state with retry.
@@ -91,8 +91,8 @@ Table + detail drawer: line chart of achievement % over cycles with target line 
 ### 4.2 Assignments (`/manager/assignments`) — FR-19
 Table: employee, course, source, triggering KPI, deadline, status, progress. Row actions: Edit deadline, Toggle mandatory, Swap course, Remove (reason dialog), Reset attempts (when failed). Toolbar: "Assign training" dialog (pick employees, course, deadline, optional KPI). Filters by employee, status, source, KPI, overdue. When the employee has completed the same course before, the row shows "Previously completed on <date>".
 
-### 4.3 KPIs (`/manager/kpis`) — read-only
-List of department KPIs (status, target, threshold, frequency, linked courses count, latest team on-track share). Detail page: definition, training rule (N consecutive cycles, deadline days, mandatory), linked courses, excluded employees, team results by cycle (table + chart). A note explains: "KPIs are maintained in the Google Sheet" with a link to the sheet if configured (`SHEET_URL` env var, optional).
+### 4.3 KPIs (`/manager/kpis`)
+Managers can create and edit KPIs and exclusions for their own department. List of department KPIs (status, target, threshold, frequency, linked courses count). Detail page: definition editor, training rule, linked courses (view only), excluded employees, team results. Archive keeps the KPI. The page says sheet sync is still on, so the next sync can overwrite these edits.
 
 ### 4.4 Team results (inside the dashboard and employee drill-down)
 There is no score-entry screen. Managers see calculated results as soon as the sync has run: heatmap cells, per-employee KPI history, and a "No result yet for this cycle" state when the Actuals tab has no row for someone.
@@ -119,6 +119,9 @@ Table (name, email, role, department, manager, status) with filters. Admins can 
 
 ### 5.2a Departments (`/admin/departments`)
 Admins can create a department, rename it, set an active manager in that department as head, and archive it instead of deleting it. Existing ids stay the same. Archive is refused while active people still belong to the department. The same sync-overwrite banner is shown.
+
+### 5.2b KPIs (`/admin/kpis`)
+Admins can create and edit KPIs for every department, archive a KPI, link or unlink courses, and manage exclusions. Target, threshold, and rule changes apply only to later scores. Direction and frequency stay locked once scores exist. The page says sheet sync is still on, so the next sync can overwrite these edits. Results stay read-only.
 
 ### 5.3 Courses (`/admin/courses`) — read-only
 Catalogue table with status filter, linked KPIs, content count, assessment type and a "problems" flag (e.g. stays DRAFT because it failed publish validation, with the reason). Detail: contents (links), quiz preview with questions/options (correct answer visible to admin), mapped KPIs.

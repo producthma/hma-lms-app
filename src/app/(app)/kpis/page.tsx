@@ -24,7 +24,7 @@ export default async function KpisPage({
     <section className={uiTokens.page}>
       <PageHeader
         title="My KPIs"
-        description="KPIs are maintained in the Google Sheet. Results are read-only."
+        description="Managers and admins maintain KPI definitions. Results stay read-only, and the next sheet sync can still overwrite a definition."
       />
       <KpisBrowser
         view={view}

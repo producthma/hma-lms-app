@@ -1,6 +1,6 @@
 # API Specification
 
-Base path `/api`. Admins can create and edit departments and users. **KPIs, courses and scores still come from the Google Sheet (`SHEET_SYNC.md`) and stay read-only.** There are no create/update/delete endpoints for KPIs, courses or scores. Sheet sync is still on, so a later sync can overwrite department and user writes. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
+Base path `/api`. Admins can create and edit departments and users. Managers and admins can create and edit KPIs and exclusions. Admins can link and unlink KPI courses. **Courses and scores still come from the Google Sheet (`SHEET_SYNC.md`) and stay read-only.** There are no create/update/delete endpoints for courses or scores. Sheet sync is still on, so a later sync can overwrite department, user, and KPI writes. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
 
 Every handler: authenticate → Zod-validate → call service → return envelope. Authorization lives in services/policies (see `BUSINESS_RULES.md` section 12).
 
@@ -31,12 +31,18 @@ Every handler: authenticate → Zod-validate → call service → return envelop
 | POST | `/departments` | A | Body `{name}`. Create the department first, then add a manager and set the head. |
 | PATCH | `/departments/:id` | A | `{name?, managerId?, status?}`. Head must be an active manager in that department. `ARCHIVED` keeps the id and refuses while active people remain. |
 
-## 3. KPIs (read-only; managed in the sheet)
+## 3. KPIs
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
 | GET | `/kpis` | E M A | E and M: own department's KPIs; A: any (`departmentId` filter); `status` filter |
+| POST | `/kpis` | M A | Create a KPI. A manager can create only in their own department. |
 | GET | `/kpis/:id` | E M A | Definition, rule, mapped courses, exclusions (M/A only) |
+| PATCH | `/kpis/:id` | M A | Edit or archive. Target, threshold, and rule changes apply only to later scores. Direction and frequency stay locked once scores exist. Archive keeps the id. |
+| POST | `/kpis/:id/courses` | A | Link an existing course. |
+| DELETE | `/kpis/:id/courses/:courseId` | A | Remove a course link. |
+| POST | `/kpis/:id/exclusions` | M A | Exclude someone in the KPI department. |
+| DELETE | `/kpis/:id/exclusions/:userId` | M A | Remove an exclusion. |
 
 ## 4. Scores (read-only; calculated from the sheet's Actuals)
 

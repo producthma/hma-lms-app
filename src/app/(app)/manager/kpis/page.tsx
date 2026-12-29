@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
 
+import { KpiCreateForm } from "@/components/kpis/kpi-forms";
+import { KpiSyncBanner } from "@/components/kpis/kpi-sync-banner";
 import { KpisBrowser } from "@/components/kpis/kpis-browser";
 import { PageHeader } from "@/components/shared/page-header";
+import { syncedAtDescription } from "@/lib/synced-at";
 import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
-import { listKpis } from "@/server/services/kpi.service";
+import { listKpiEditOptions, listKpis } from "@/server/services/kpi.service";
 
 export const instant = false;
 
@@ -19,13 +22,12 @@ export default async function ManagerKpisPage({
   }
   const params = await searchParams;
   const view = parseListView(text(params.view)) ?? "table";
-  const kpis = await listKpis(actor, {});
+  const [kpis, options] = await Promise.all([listKpis(actor, {}), listKpiEditOptions(actor)]);
   return (
     <section className={uiTokens.page}>
-      <PageHeader
-        title="Department KPIs"
-        description="Definitions and results come from the Google Sheet. This page is read-only."
-      />
+      <PageHeader title="Department KPIs" description={await syncedAtDescription()} />
+      <KpiSyncBanner />
+      <KpiCreateForm departments={options.departments} fixedDepartmentId={actor.departmentId ?? undefined} />
       <KpisBrowser
         view={view}
         listId="manager-kpis"

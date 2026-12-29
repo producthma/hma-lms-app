@@ -1,6 +1,6 @@
 # Business Rules
 
-This is the **source of truth for behaviour**. Organisation data, KPIs, courses and KPI results arrive from a Google Sheet via a one-way sync (`SHEET_SYNC.md`); **nobody enters scores in the app or the sheet**: people supply raw results in the sheet's `Actuals` tab and the app calculates achievement and status. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
+This is the **source of truth for behaviour**. Admins can write departments and users in the app. Managers and admins can write KPI definitions and exclusions in the app, and admins can change KPI course links. Courses and KPI results still arrive from a Google Sheet via a one-way sync (`SHEET_SYNC.md`). Sheet sync is still on, so the next sync can overwrite in-app department, user, and KPI edits. **Nobody enters scores in the app or the sheet**: people supply raw results in the sheet's `Actuals` tab and the app calculates achievement and status. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
 
 ## 1. Cycles (`src/server/lib/cycles.ts`)
 
@@ -33,9 +33,9 @@ Validation: `target > 0`; `1 <= thresholdPct <= 99`; `value >= 0`.
 
 **Only `CRITICAL` triggers training** (the KPI's "threshold for triggering training", FR-6). `AT_RISK` is a warning on dashboards but does not auto-assign.
 
-## 3. KPI management rules — FR-5 to FR-9 (sheet-managed)
+## 3. KPI management rules — FR-5 to FR-9
 
-KPIs, targets, thresholds and the training rule are defined in the sheet's `KPIs` tab (managers or HR maintain it, controlled by Google Sheets permissions). In the app KPIs are **read-only**; managers and employees can view them.
+Managers can create and edit KPIs and exclusions for their own department. Admins can do this for every department, and only admins can link or unlink courses. Employees only view. Archive keeps the KPI id and score history. Sheet sync is still on, so the next sync can overwrite these edits.
 
 - **Predefined templates (FR-5):** the sheet itself acts as the template library: keep a template/example department tab or copy rows. There is no separate template table in the app.
 - **Creating/editing (FR-6, FR-7):** a new row creates the KPI; changed cells update it on the next sync.
@@ -44,7 +44,7 @@ KPIs, targets, thresholds and the training rule are defined in the sheet's `KPIs
   - `status = ARCHIVED`: hidden from current views, kept in history, never triggers assignments.
 - **Department-specific (FR-8):** every active employee gets the active KPIs of their department, except where the `KpiExclusions` tab excludes them. An excluded KPI is not shown for that employee and never triggers.
 - **Employee changes department (FR-2d):** old scores stay with the old KPIs (`KpiScore.departmentId` is a snapshot); the new department's KPIs apply from the next scores.
-- **Who can edit KPIs (FR-9):** whoever has edit access to the KPIs tab in Google Sheets. The app does not check authorship.
+- **Who can edit KPIs (FR-9):** a manager for their own department, and an admin for every department. Employees cannot edit. The app records the signed-in actor on each write.
 
 ## 4. KPI scores from the sheet — FR-10 to FR-14
 
