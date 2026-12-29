@@ -5,37 +5,30 @@ The engineering overview of the KPI-Linked Training & Performance Tool: how the 
 ## 1. System at a glance
 
 ```
-                ┌────────────────────────────┐
-                │  Google Sheet (master)     │  Users, Departments, KPIs, Courses,
-                │  edited by HR / managers   │  CourseContent, QuizQuestions,
-                └──────────────┬─────────────┘  KpiCourseLinks, KpiExclusions, Actuals
-                               │ read-only (service account, Viewer)
-                               ▼
-┌──────────┐   every 10 min / "Sync now"   ┌───────────────────────────┐
-│ Cron /   │ ────────────────────────────► │ Sync job (sheetSync)      │
-│ Admin    │                               │ parse → validate → upsert │
-└──────────┘                               └─────────────┬─────────────┘
-                                                         │ per score, one transaction
-                                  ┌──────────────────────┼───────────────────────┐
-                                  ▼                      ▼                       ▼
-                         Scoring (achievement,    Auto-assignment          Impact update
-                         status)                  (Critical → courses)     (before/after)
-                                  └──────────────────────┼───────────────────────┘
-                                                         ▼
-                                         ┌───────────────────────────┐
-                                         │ PostgreSQL (Prisma)       │
-                                         └─────────────┬─────────────┘
-                                                       ▼
-                    ┌──────────────────────────────────────────────────────┐
-                    │ Next.js app: API routes (thin) → services → policies │
-                    │ Employee / Manager / Admin UI, notifications, cron   │
-                    └──────────────────────────────────────────────────────┘
-                              │ email (SMTP)             │ submission files
-                              ▼                          ▼
-                         Employees' inboxes      StorageProvider (local / S3)
+┌──────────────────────────────────────────┐
+│ Next.js app: admins and managers write   │
+│ departments, users, KPIs, courses,       │
+│ and raw results                          │
+└──────────────────┬───────────────────────┘
+                   │ per confirmed score, one transaction
+        ┌──────────┼───────────────────────┐
+        ▼          ▼                       ▼
+ Scoring      Auto-assignment         Impact update
+ (achievement, (Critical → courses)   (before/after)
+  status)
+        └──────────┼───────────────────────┘
+                   ▼
+         ┌───────────────────────────┐
+         │ PostgreSQL (Prisma)       │
+         └─────────────┬─────────────┘
+                       ▼
+    Employee / Manager / Admin UI, notifications, daily cron
+                   │ email (SMTP)             │ submission files
+                   ▼                          ▼
+              Employees' inboxes      StorageProvider (local / S3)
 ```
 
-**One-sentence flow:** sheet → sync → score calculated → below threshold → courses auto-assigned → employee learns and passes an assessment → KPI before/after is measured → dashboards show it.
+**One-sentence flow:** raw result entered in the app → score calculated → below threshold → courses auto-assigned → employee learns and passes an assessment → KPI before/after is measured → dashboards show it.
 
 ## 2. Technology
 
@@ -46,10 +39,9 @@ The engineering overview of the KPI-Linked Training & Performance Tool: how the 
 | Auth | NextAuth credentials (bcrypt), JWT sessions, status checked on every request |
 | Validation | Zod (shared client/server) |
 | UI | Tailwind + shadcn/ui, Recharts, TanStack Query, React Hook Form |
-| Google Sheets | `googleapis`, readonly scope, behind a `SheetReader` interface |
 | Email | Nodemailer (SMTP) behind a `Mailer` interface |
 | Files | `StorageProvider` (local dev, S3-compatible prod), submission files only |
-| Scheduling | Platform cron calling `/api/cron/sync` (10 min) and `/api/cron/daily` (08:00 IST) |
+| Scheduling | Platform cron calling `/api/cron/daily` (08:00 IST) |
 | Tests | Vitest (unit/integration), Playwright (e2e) |
 
 No technology constraints were given; these are defaults chosen for a small internal tool (about 105 users) that is easy to deploy and maintain. Details: `ARCHITECTURE.md`.
@@ -58,9 +50,9 @@ No technology constraints were given; these are defaults chosen for a small inte
 
 | Module | Responsibility | Spec |
 |---|---|---|
-| `sheetSync` | Read sheet, validate rows, upsert master data, produce issues | `SHEET_SYNC.md` |
+| `result.service` | Enter, confirm, and correct raw KPI results | `BUSINESS_RULES.md` §4 |
 | `scoring` / `cycles` | Pure functions: achievement %, status, cycle keys | `BUSINESS_RULES.md` §1–2 |
-| `score.service` | Create/update scores with snapshots (called by sync only) | `BUSINESS_RULES.md` §4 |
+| `score.service` | Read scores with snapshots | `BUSINESS_RULES.md` §4 |
 | `autoAssign.service` | Turn Critical scores into assignments, no duplicates | `BUSINESS_RULES.md` §5 |
 | `assignment.service` | Manual assign, self-enrol, edit, remove, overdue logic | `BUSINESS_RULES.md` §5, §7 |
 | `assessment.service` | Quiz and submission attempts, grading, limits | `BUSINESS_RULES.md` §7 |
@@ -108,32 +100,30 @@ Authoritative rules: `BUSINESS_RULES.md`.
 
 - Authorization checked in the service layer for every operation; managers scoped to their team (`managerId`), employees to themselves.
 - Passwords hashed (bcrypt); reset tokens hashed, single-use, expiring; no user enumeration.
-- Google service account has **Viewer / readonly** access only; secrets kept in a secret store.
+- Secrets stay in a secret store.
 - KPI results are sensitive: only the employee, their manager and admins can see them.
 - Files private, served through an authenticated endpoint; input and uploads validated.
-- Audit log for sync runs, score changes, assignment edits, role changes and settings.
-- **Sheet permissions are part of security:** whoever can edit the `Users` tab can change roles; whoever can edit `Actuals` can change results. Permissions: `Users`, `Departments`, `Actuals` and the course tabs are editable by HR only (protected ranges for managers on their own KPI rows); every role change alerts all admins (`SHEET_SYNC.md` §9).
+- Audit log for score changes, assignment edits, role changes and settings. Earlier sync actions stay in the log as history.
+- Every role change alerts all admins.
 
 ## 8. Performance and reliability targets
 
 - Dashboards under 3 seconds for up to 200 users (indexed queries, SQL aggregation, no N+1).
-- A sync of the full sheet (about 7,000 result rows a year plus master data) completes well within one interval.
-- Sync, cron and notifications are idempotent; email failure never rolls back business actions.
+- Daily cron and notifications are idempotent; email failure never rolls back business actions.
 - Daily backups with tested restore; `/api/health` for uptime monitoring.
 
 ## 9. Observability and operations
 
-- **Admin Sync page:** last run, status, per-tab counts, issues with row numbers, CSV download; banner when stale or failing.
-- Structured logs, error tracking (e.g. Sentry), uptime check on `/api/health`, alerts for failed sync and missed daily job.
-- Runbooks: `SHEET_RUNBOOK.md` (sheet maintainers), `DEPLOYMENT.md`, `INCIDENTS.md` (created in Phase 10).
+- Structured logs, error tracking (e.g. Sentry), uptime check on `/api/health`, alerts for a missed daily job.
+- Runbooks: `DEPLOYMENT.md`, `INCIDENTS.md` (created in Phase 10). Historical sync notes live in `SHEET_SYNC.md`.
 
 ## 10. Environments, release and change management
 
-- Environments: local, **staging** (with a separate test sheet and no real emails), production.
+- Environments: local, **staging** (no real emails), production.
 - Flow: branch → pull request → CI → merge → auto-deploy to staging → sign-off → manual production release with backup and rollback plan.
 - Versioning: semantic versions, `CHANGELOG.md`, "What's new" prompt for users, version in footer and `/api/health`.
 - Database: additive migrations first, never edit applied migrations, remove old columns only in a later release.
-- Feature flags for risky features; `SYNC_PAUSED` for heavy migrations.
+- Feature flags for risky features.
 - Live-use rules (what happens to someone mid-course during a change): `BUSINESS_RULES.md` §15 and `RELEASE_MANAGEMENT.md` §13.
 
 Details: `RELEASE_MANAGEMENT.md`.
@@ -195,7 +185,7 @@ Acceptance checks per phase: `BUILD_PLAN.md`. The Cursor prompts are kept outsid
 | Why we are building this | `Problem statement.md` |
 | What can go wrong / unusual cases | `edge-cases.md` |
 | Exact behaviour | `BUSINESS_RULES.md` |
-| Sheet layout and sync rules | `SHEET_SYNC.md` |
+| Sheet sync history | `SHEET_SYNC.md` |
 | Tables | `DATABASE_SCHEMA.md` |
 | Endpoints | `API_SPEC.md` |
 | Screens | `UI_SPEC.md` |

@@ -477,7 +477,7 @@ model SyncIssue {
   tab        String
   rowNumber  Int?
   rowKey     String?
-  code       String                         // see SHEET_SYNC.md section 5
+  code       String                         // historical sync issue code
   message    String
   @@index([syncRunId])
 }

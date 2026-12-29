@@ -1,6 +1,6 @@
 # API Specification
 
-Base path `/api`. Admins can create and edit departments, users, and courses. Managers and admins can create and edit KPIs and exclusions. Admins can link and unlink KPI courses. Managers can enter and correct raw KPI results for their own team, and admins can do this for every department. Score reads stay calculated by the app. Sheet sync is still on, so a later sync can overwrite department, user, KPI, course, and result writes. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
+Base path `/api`. Admins can create and edit departments, users, and courses. Managers and admins can create and edit KPIs and exclusions. Admins can link and unlink KPI courses. Managers can enter and correct raw KPI results for their own team, and admins can do this for every department. Score reads stay calculated by the app. Sheet sync is removed, so in-app writes are not overwritten. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
 
 Every handler: authenticate → Zod-validate → call service → return envelope. Authorization lives in services/policies (see `BUSINESS_RULES.md` section 12).
 
@@ -119,11 +119,7 @@ Course content items are **links**; there is no content upload or file-serving e
 | GET | `/settings` | A | |
 | PUT | `/settings/:key` | A | Validates by key (passPct 1–100, overloadWarnAt ≥ 1, etc.); audited |
 | POST | `/cron/daily` | secret | `Authorization: Bearer $CRON_SECRET`; idempotent |
-| POST | `/cron/sync` | secret | Returns that sheet sync is stopped. Does not change records |
-| POST | `/sync/run` | A | Refused. Sheet sync no longer applies |
-| GET | `/sync/runs` | A | Historical sync runs, newest first |
-| GET | `/sync/runs/:id` | A | Historical summary + issues; `?format=csv` downloads issues |
-| GET | `/sync/status` | A (M, E: only `lastSyncedAt`) | Historical latest run time. Pages no longer show a stale-sheet banner |
+| POST | `/sync/scores/:id/auto-assign` | A | Re-runs auto-assign and impact for one score. This is not a sheet sync endpoint |
 
 ## 9. Representative payloads
 
@@ -135,15 +131,4 @@ Course content items are **links**; there is no content upload or file-serving e
 ] }
 ```
 
-**POST `/sync/run`** request / response
-```json
-{ "force": false }
-```
-```json
-{ "data": { "id": "cksr1", "status": "PARTIAL", "startedAt": "2026-12-14T09:10:00Z", "finishedAt": "2026-12-14T09:10:07Z",
-  "summary": { "Users": {"created": 2, "updated": 1, "unchanged": 102, "deactivated": 0, "errors": 1},
-               "Actuals": {"created": 18, "updated": 3, "unchanged": 410, "errors": 2},
-               "missingFromSheet": [] } } }
-```
-
-**Common `BUSINESS_RULE` detail codes** (use these exact strings): `ASSIGNMENT_ALREADY_ACTIVE`, `ASSESSMENT_LOCKED`, `NO_ATTEMPTS_LEFT`, `ATTEMPT_IN_PROGRESS`, `ATTEMPT_EXPIRED`, `ASSIGNMENT_NOT_ACTIVE`, `SYNC_ALREADY_RUNNING`, `SYNC_RATE_LIMITED`. Sync row-level issue codes (`MANAGER_HAS_REPORTS`, `DEPARTMENT_NEEDS_HEAD`, `KPI_LOCKED_FIELD`, `CYCLE_NOT_ENDED`, ...) are listed in `SHEET_SYNC.md` section 5 and appear in `SyncIssue`, not in HTTP errors.
+**Common `BUSINESS_RULE` detail codes** (use these exact strings): `ASSIGNMENT_ALREADY_ACTIVE`, `ASSESSMENT_LOCKED`, `NO_ATTEMPTS_LEFT`, `ATTEMPT_IN_PROGRESS`, `ATTEMPT_EXPIRED`, `ASSIGNMENT_NOT_ACTIVE`. Historical sync issue codes stay on existing `SyncIssue` rows.

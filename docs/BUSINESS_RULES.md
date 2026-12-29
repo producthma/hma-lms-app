@@ -9,7 +9,7 @@ This is the **source of truth for behaviour**. Admins can write departments, use
 - `cycleStart` / `cycleEnd` are computed in the configured timezone (default `Asia/Kolkata`) and stored as UTC instants.
 - **Only ended cycles are processed:** a result is used only when its cycle has **ended** (`cycleEnd <= now`). A row for a cycle still in progress is ignored until the cycle ends (`CYCLE_NOT_ENDED`, informational), so partial-month figures never trigger training.
 - There is no open/closed cycle. A correction keeps the score id and snapshot, recomputes status, and is audit-logged (§4).
-- **Parsing:** the sheet's `cycleKey` may arrive as text (`2026-12`), a real date (monthly: use the year and month) or a date serial number. Normalise to the canonical key, then check it matches the KPI's frequency (`CYCLE_FORMAT_MISMATCH`).
+- **Parsing:** `cycleKey` is monthly `YYYY-MM` or quarterly `YYYY-Qn`. `parseCycleKey` still normalises those keys.
 - Helper functions required: `parseCycleKey(raw, frequency)`, `getCycleKey(date, frequency)`, `getCycleBounds(cycleKey)`, `previousCycleKey(cycleKey)`, `nextCycleKey(cycleKey)`, `currentCycleKey(frequency, now)`.
 
 ## 2. KPI score calculation (`src/server/lib/scoring.ts`) — FR-12
@@ -37,9 +37,9 @@ Validation: `target > 0`; `1 <= thresholdPct <= 99`; `value >= 0`.
 
 Managers can create and edit KPIs and exclusions for their own department. Admins can do this for every department, and only admins can link or unlink courses. Employees only view. Archive keeps the KPI id and score history. Sheet sync no longer applies, so these edits are not overwritten.
 
-- **Predefined templates (FR-5):** the sheet itself acts as the template library: keep a template/example department tab or copy rows. There is no separate template table in the app.
-- **Creating/editing (FR-6, FR-7):** a new row creates the KPI; changed cells update it on the next sync.
-  - Changes to `target`, `thresholdPct`, rule fields apply **only to scores synced afterwards**. Existing scores keep their snapshots and are not recalculated.
+- **Predefined templates (FR-5):** there is no separate template table in the app.
+- **Creating/editing (FR-6, FR-7):** managers and admins create and edit KPIs in the app.
+  - Changes to `target`, `thresholdPct`, rule fields apply **only to later scores**. Existing scores keep their snapshots and are not recalculated.
   - Changing `direction` or `frequency` of a KPI that already has scores is **rejected** with `KPI_LOCKED_FIELD`: add a new KPI row and archive the old one.
   - `status = ARCHIVED`: hidden from current views, kept in history, never triggers assignments.
 - **Department-specific (FR-8):** every active employee gets the active KPIs of their department, except where the `KpiExclusions` tab excludes them. An excluded KPI is not shown for that employee and never triggers.
@@ -97,7 +97,7 @@ Rules:
 - **All mapped trainings are assigned, with no cap** (PRD decision). Overload is surfaced by the warning (below).
 - **Re-saving/editing a score** never creates duplicates (active-assignment check + unique constraint).
 - **Score improves after edit:** existing auto-assigned trainings are **not** auto-removed. Manager decides.
-- Course-to-KPI links come from the sheet's `KpiCourseLinks` tab; there is no linking screen in the app.
+- Admins link and unlink courses on the KPI page.
 - If a course was completed earlier and the KPI turns critical again, a **new** assignment is created (no active one exists; no cooldown period). The manager's assignment view shows "Previously completed on <date>" for that course.
 - **Overload warning (FR-20a):** `activeCount(user) > overloadWarnAt` (default 5) → manager dashboard shows a warning badge on that employee and in the action list. Computed on read, no stored flag.
 
@@ -119,7 +119,7 @@ Each assignment keeps its `source` and `triggeringKpiId` (FR-20).
 - Content items are **links** (YouTube, Google Drive, PDF URL, etc.), not uploaded files. The player embeds where possible (YouTube, Drive preview) and otherwise opens the link in a new tab. Because embedded content cannot be tracked, the employee clicks **Mark as viewed** per item.
 - **Self-enroll (FR-24):** creates `Assignment {source: SELF, deadline: null, mandatory: false}`. Blocked if an active assignment exists for that course (just open the existing one).
 - Archiving a course: existing active assignments continue; no new assignments or enrollments.
-- A course can only be PUBLISHED if it has **at least one content item and an assessment**. A QUIZ needs at least 1 active question; every question needs ≥ 2 options and a valid correct option. If a sheet row says `PUBLISHED` but fails this, the course stays `DRAFT` and the sync reports `COURSE_NOT_PUBLISHABLE`. An in-app publish is refused for the same reasons. If a later edit removes the last content or valid assessment, a published course returns to `DRAFT`.
+- A course can only be PUBLISHED if it has **at least one content item and an assessment**. A QUIZ needs at least 1 active question; every question needs ≥ 2 options and a valid correct option. An in-app publish is refused for the same reasons. If a later edit removes the last content or valid assessment, a published course returns to `DRAFT`.
 - Content stays as links. Content ids stay stable when items are reordered, so viewed marks survive. Deactivating content keeps the id and progress.
 - Changing a quiz question that an attempt already served keeps the original question id and text for that attempt. The edited question is stored as a new question. Attempts store the ids of the questions they served (`questionIds`) so past and in-progress results stay valid.
 - Archive keeps the course id and existing assignments. Archive does not delete the course.
@@ -128,7 +128,7 @@ Each assignment keeps its `source` and `triggeringKpiId` (FR-20).
 
 ## 7. Training progress and completion — FR-26 to FR-31
 
-**Content progress:** employee marks/opens each content item → `ContentProgress` row. `progressPct = viewedItems / totalActiveItems * 100` (only `active` content items count; a content item removed from the sheet is set inactive, never deleted, so existing progress stays valid). Opening the first item moves status `ASSIGNED → IN_PROGRESS` and sets `startedAt`.
+**Content progress:** employee marks/opens each content item → `ContentProgress` row. `progressPct = viewedItems / totalActiveItems * 100` (only `active` content items count; a content item deactivated in the app is set inactive, never deleted, so existing progress stays valid). Opening the first item moves status `ASSIGNED → IN_PROGRESS` and sets `startedAt`.
 
 **Assessment unlock:** assessment is available only when all content items are viewed (`progressPct = 100`).
 
@@ -167,9 +167,9 @@ Admins can create and edit users and departments in the app. Sheet sync no longe
 - Validation (row error if violated): `EMPLOYEE` needs `department` and `managerEmail`; `MANAGER` needs `department`; email unique (case-insensitive); manager must be an ACTIVE `MANAGER`/`ADMIN`, normally the department head.
 - A new `MANAGER` becomes department head only if the `Departments` tab lists them in `managerEmail`.
 
-**Remove (FR-2b, FR-2c):** set `status = INACTIVE`. Never delete the row. On the sync that applies it:
-1. If the user is a manager with ACTIVE reports still pointing at them (per the sheet's final state) → row error `MANAGER_HAS_REPORTS`; nothing is changed for that user until the reports are reassigned in the sheet.
-2. If the user is a department head and the `Departments` tab still names them → row error `DEPARTMENT_NEEDS_HEAD`.
+**Remove (FR-2b, FR-2c):** an admin sets `status = INACTIVE`. Never delete the row.
+1. If the user is a manager with ACTIVE reports still pointing at them, deactivation is refused until the reports are reassigned.
+2. If the user is a department head, deactivation is refused until a new head is set.
 3. Otherwise: `status = INACTIVE`, `deactivatedAt = now`.
 4. All their active assignments → `CANCELLED` (history kept).
 5. They drop out of active team counts, dashboards, overload checks, reminders and aggregates. Their history stays in reports when "include former employees" is ticked.
@@ -178,23 +178,22 @@ Admins can create and edit users and departments in the app. Sheet sync no longe
 
 **Reactivate:** set `status = ACTIVE` again; assignments are **not** restored.
 
-**Email change:** if a `Users` row has an `employeeCode` that matches an existing user but a different `email`, the user's email is **updated in place** (history stays; audit `USER_EMAIL_CHANGED`; all admins notified; the person signs in with the new email). If the email matches but the code differs, the row is rejected (`EMPLOYEE_CODE_MISMATCH`). Without an `employeeCode`, email is the only identity: HR sets the old row INACTIVE and adds the new one, and history is not merged.
+**Email change:** an admin can change a user's email in place (history stays; audit `USER_EMAIL_CHANGED`; all admins notified; the person signs in with the new email).
 **Permanent delete:** not available in v1 (history is retained). A GDPR-style erasure would be a manual, documented database operation.
-**Safety stop:** a sync that would deactivate more than `syncMassDeactivationPct` (default 25%) of active users is blocked (`SAFETY_STOP_MASS_DEACTIVATION`) unless an admin runs "Sync now (force)".
 
-**Transfer (FR-2d):** change `department` and/or `managerEmail` in the sheet.
+**Transfer (FR-2d):** an admin changes `department` and/or manager.
 - Existing auto-assignments tied to the old department's KPIs stay (manager can remove them).
-- The new department's active KPIs apply to scores synced afterwards.
+- The new department's active KPIs apply to later scores.
 - Audit `USER_TRANSFERRED`.
 
-**Role change:** change `role` in the sheet. Every role change writes a `ROLE_CHANGED` audit entry and **alerts all admins** (in-app + email) with who changed to what. Demoting a MANAGER with active reports or who heads a department follows the same row errors as removal.
+**Role change:** an admin changes `role`. Every role change writes a `ROLE_CHANGED` audit entry and **alerts all admins** (in-app + email) with who changed to what. Demoting a MANAGER with active reports or who heads a department is refused until those are reassigned.
 
 ## 9. Impact tracking — FR-32, FR-33
 
 `ImpactRecord` exists only for **KPI-linked** assignments (`source = KPI_AUTO`, or a `MANAGER` assignment explicitly tied to a KPI).
 
 - **Created** when the assignment becomes `COMPLETED`: `baselineScoreId` = the `triggeringScoreId` (if null, the latest score for that KPI before completion), `baselineAchievementPct` copied from it.
-- **Updated on every score created or changed by the sync** for (user, kpi): find impact records for that user+KPI whose `completedAt < cycleEnd of the new score's cycle` and which have empty slots:
+- **Updated on every score created or corrected** for (user, kpi): find impact records for that user+KPI whose `completedAt < cycleEnd of the new score's cycle` and which have empty slots:
   - `after1` = the first score whose cycle **starts after** the cycle containing `completedAt`.
   - `after2` = the second such score.
 - **Delta** (computed on read): `after1Pct - baselinePct` and `after2Pct - baselinePct` in **percentage points**.
@@ -214,10 +213,10 @@ Admins can create and edit users and departments in the app. Sheet sync no longe
 | ASSESSMENT_RESULT | employee | in-app + email | graded |
 | SUBMISSION_PENDING_REVIEW | manager | in-app + email | submission made |
 | TRAINING_FAILED | manager | in-app + email | attempts exhausted |
-| KPI_SCORE_RECORDED | employee | in-app (+email if opted in) | sync recorded/changed scores (one summary per sync) |
-| SYNC_FAILED | admins | in-app + email | a sync run FAILED or has new issues |
+| KPI_SCORE_RECORDED | employee | in-app (+email if opted in) | a result is confirmed or corrected |
+| SYNC_FAILED | admins | in-app + email | historical type. New syncs are not run |
 | WELCOME | new user | email | admin presses "Send welcome emails" (held by default, throttled) |
-| ROLE_CHANGED_ALERT | all admins | in-app + email | a sync changes anyone's role |
+| ROLE_CHANGED_ALERT | all admins | in-app + email | an admin changes anyone's role |
 
 - **Email preference (FR-36):** `User.emailNotifications` can turn off emails for non-critical types (`KPI_SCORE_RECORDED`, `ASSIGNMENT_UPDATED`, reminders, `ASSESSMENT_RESULT`). **Critical** (always emailed): `WELCOME`, `ASSIGNMENT_CREATED` (mandatory ones), `ASSIGNMENT_OVERDUE`, `SUBMISSION_PENDING_REVIEW`, `TRAINING_FAILED`.
 - **Dedupe** via `dedupeKey` (e.g. `REMINDER_7D:{assignmentId}:{deadline}`); the daily job is idempotent.
@@ -272,21 +271,20 @@ Implement every row as a unit-tested policy function. Route access is never deci
 
 ## 14. Sheet sync
 
-Sheet sync no longer applies. Departments, users, KPIs, courses, and results are written in the app. Existing `SyncRun` and `SyncIssue` rows stay as history. Recovery uses database backups, which replace the sheet. `SHEET_SYNC.md` records the cutover.
+Sheet sync code is removed. Departments, users, KPIs, courses, and results are written in the app. Existing `SyncRun` and `SyncIssue` rows stay as history. Tables and columns are not dropped. Recovery uses database backups, which replace the sheet. `SHEET_SYNC.md` records the cleanup.
 
 ## 15. Changes while people are using the app (in-flight rules)
 
 | What changes | What happens to someone mid-activity |
 |---|---|
 | App is deployed | Rolling deploy; sessions are stateless (JWT) so nobody is logged out; answers are already saved on the server; an open tab prompts "A new version is available, refresh" (see `RELEASE_MANAGEMENT.md` §13) |
-| Course content link changed in the sheet | Employee gets the new link on next page load; viewed marks stay (content matched by course + position, same record updated) |
-| Content item removed from the sheet | Item becomes inactive; progress recalculated on active items only; completed courses are unaffected |
+| Course content link changed in the app | Employee gets the new link on next page load; viewed marks stay |
+| Content item deactivated in the app | Item becomes inactive; progress recalculated on active items only; completed courses are unaffected |
 | Course unpublished/archived while being taken | Existing assignments continue to completion; no new enrolments |
-| Quiz questions edited in the sheet during an attempt | The attempt keeps the questions it started with (`questionIds`) and is graded on them |
+| Quiz questions edited in the app during an attempt | The attempt keeps the questions it started with (`questionIds`) and is graded on them |
 | Pass mark setting changed | Applies to attempts started afterwards only |
-| KPI target/threshold changed | Applies to scores synced afterwards; existing scores keep their snapshot |
+| KPI target/threshold changed | Applies to later scores; existing scores keep their snapshot |
 | Manager changes the deadline | Employee's page shows the new deadline immediately; a notification is sent |
 | Manager removes an assignment while the employee is in it | Employee's next save/submit returns `ASSIGNMENT_NOT_ACTIVE` with a clear message ("Your manager removed this training"); nothing crashes; viewed marks and attempts are kept for history |
-| Employee set INACTIVE in the sheet while logged in | Their next request is rejected (status checked each request); open assignments are cancelled |
-| Sync runs during a deploy | Sync works score by score in separate transactions and is idempotent; an interrupted run is simply repeated; the run lock expires after 15 minutes; `SYNC_PAUSED=true` can pause it for heavy migrations |
+| Employee set INACTIVE in the app while logged in | Their next request is rejected (status checked each request); open assignments are cancelled |
 | Daily job runs during a deploy | Idempotent (`dedupeKey`), so a re-run never sends duplicates |

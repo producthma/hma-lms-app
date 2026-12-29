@@ -14,10 +14,10 @@
 | Forms | React Hook Form + Zod resolver | |
 | Data fetching | TanStack Query on client; server components for first load | |
 | Email | Nodemailer (SMTP) behind a `Mailer` interface | Console transport in dev |
-| Google Sheets | Unused after cutover | Sheet sync no longer applies |
+| Google Sheets | Removed | Sheet sync code and Google Sheet environment variables are gone |
 | File storage | `StorageProvider` interface: local disk (dev), S3-compatible (prod) | **Only for employee submission files**; course content is links |
 | Scheduled jobs | Authenticated route `/api/cron/daily` triggered by platform cron | Secret in `CRON_SECRET` |
-| CSV/Excel | `papaparse`, `exceljs` | Report exports and the sync issues CSV (no data import from files) |
+| CSV/Excel | `papaparse`, `exceljs` | Report exports (no data import from files) |
 | Tests | Vitest (unit/integration), Playwright (e2e) | |
 | Lint/format | ESLint, Prettier | |
 
@@ -40,7 +40,7 @@
 │  │  │  ├─ assessments/[attemptId]/
 │  │  │  ├─ notifications/
 │  │  │  ├─ manager/ (dashboard, team, kpis, assignments, reviews)  # no score entry
-│  │  │  └─ admin/ (dashboard, users, departments, courses, sync, reports, settings, audit-log)  # users/departments/courses are read-only
+│  │  │  └─ admin/ (dashboard, users, departments, kpis, results, courses, reports, settings, audit-log)
 │  │  └─ api/                        # route handlers (thin)
 │  ├─ server/
 │  │  ├─ services/                   # all business logic lives here
@@ -48,8 +48,8 @@
 │  │  │  ├─ user.service.ts
 │  │  │  ├─ department.service.ts
 │  │  │  ├─ kpi.service.ts
-│  │  │  ├─ sheetSync/                # SheetReader, parsers per tab, validators, applyX per entity, runSync
-│  │  │  ├─ score.service.ts          # scoring + snapshot logic used by sync (no manual entry)
+│  │  │  ├─ result.service.ts
+│  │  │  ├─ score.service.ts          # scoring + snapshot logic
 │  │  │  ├─ course.service.ts
 │  │  │  ├─ assignment.service.ts
 │  │  │  ├─ autoAssign.service.ts
@@ -117,10 +117,9 @@
 
 ## 9. Scheduled jobs
 
-- `POST /api/cron/sync` returns that sheet sync is stopped and does not change records.
 - `POST /api/cron/daily` once a day at 08:00 in the configured timezone: reminders, overdue alerts, token cleanup (`BUSINESS_RULES.md` §10).
 
-Both use `Authorization: Bearer $CRON_SECRET` and must be **idempotent**.
+The daily job uses `Authorization: Bearer $CRON_SECRET` and must be **idempotent**. `/api/cron/sync` is removed.
 
 ## 10. Environment variables
 
@@ -132,14 +131,8 @@ APP_BASE_URL=
 APP_TIMEZONE=Asia/Kolkata
 APP_ENV=local                   # local | staging | production (staging never emails real users)
 APP_VERSION=
-SYNC_PAUSED=false               # set true during heavy migrations
 CRON_SECRET=
 SMTP_HOST= SMTP_PORT= SMTP_USER= SMTP_PASS= SMTP_FROM=
-GOOGLE_SHEET_ID=
-GOOGLE_SERVICE_ACCOUNT_EMAIL=
-GOOGLE_PRIVATE_KEY=
-SHEET_URL=                      # optional, shown as a link in the admin UI
-SYNC_INTERVAL_MINUTES=10
 STORAGE_DRIVER=local            # local | s3 (submission files only)
 STORAGE_LOCAL_DIR=./uploads
 S3_ENDPOINT= S3_REGION= S3_BUCKET= S3_ACCESS_KEY= S3_SECRET_KEY=
@@ -153,8 +146,8 @@ Provide `.env.example`. Never commit `.env`.
 - Validate all input with Zod; limit upload sizes and types; sanitize filenames.
 - CSRF is covered by NextAuth for auth routes; for mutating API routes use same-site cookies and check `Origin`.
 - Security headers via `next.config.js` (HSTS, X-Content-Type-Options, frame-ancestors none).
-- Users are never hard-deleted (status `INACTIVE`); the sync never deletes anything.
-- The Google service account has **Viewer / readonly** access only; keep its key in a secret store, never in the repo.
+- Users are never hard-deleted (status `INACTIVE`).
+- Historical `SyncRun` and `SyncIssue` rows stay. Tables and columns are not dropped.
 - KPI/score data is sensitive: employees see only their own; managers only their team.
 
 ## 12. Non-functional targets

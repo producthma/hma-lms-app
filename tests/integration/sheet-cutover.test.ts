@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+
 import { PrismaClient } from "@prisma/client";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -22,6 +25,16 @@ function dedicatedTestUrl(): string {
 }
 
 describe("sheet cutover", () => {
+  it("removes the sheet sync implementation", () => {
+    const root = path.resolve(import.meta.dirname, "../..");
+    expect(existsSync(path.join(root, "src/server/services/sheetSync"))).toBe(false);
+    expect(existsSync(path.join(root, "src/app/api/sync/run/route.ts"))).toBe(false);
+    expect(existsSync(path.join(root, "src/app/api/sync/status/route.ts"))).toBe(false);
+    expect(existsSync(path.join(root, "src/app/api/cron/sync/route.ts"))).toBe(false);
+    expect(existsSync(path.join(root, "src/app/(app)/admin/sync/page.tsx"))).toBe(false);
+    expect(existsSync(path.join(root, "src/app/api/sync/scores/[id]/auto-assign/route.ts"))).toBe(true);
+  });
+
   if (!testUrl) {
     it.skip("DATABASE_URL_TEST is not set, so sheet cutover is skipped", () => {});
     return;
@@ -34,8 +47,7 @@ describe("sheet cutover", () => {
     await prisma.$disconnect();
   });
 
-  it("does not overwrite departments, users, KPIs, courses, scores, or training", async () => {
-    const { runSync } = await import("@/server/services/sheetSync/runSync");
+  it("keeps historical sync rows and existing records", async () => {
     const department = await prisma.department.create({ data: { name: `Sales ${stamp}` } });
     const manager = await prisma.user.create({
       data: {
@@ -70,6 +82,12 @@ describe("sheet cutover", () => {
     const course = await prisma.course.create({
       data: { courseCode: `C-${stamp}`, title: "Course", category: "Sales", status: "PUBLISHED" },
     });
+    const run = await prisma.syncRun.create({
+      data: { trigger: "MANUAL", status: "SUCCESS", finishedAt: new Date() },
+    });
+    await prisma.syncIssue.create({
+      data: { syncRunId: run.id, tab: "Users", code: "HISTORICAL", message: "kept" },
+    });
     const score = await prisma.kpiScore.create({
       data: {
         kpiId: kpi.id,
@@ -84,6 +102,7 @@ describe("sheet cutover", () => {
         directionAtTime: "HIGHER_IS_BETTER",
         achievementPct: 90,
         status: "AT_RISK",
+        syncRunId: run.id,
       },
     });
     const assignment = await prisma.assignment.create({
@@ -97,30 +116,14 @@ describe("sheet cutover", () => {
       },
     });
 
-    await expect(runSync({
-      trigger: "MANUAL",
-      reader: {
-        async readTabs() {
-          return {
-            Departments: [["name", "managerEmail"], [`Renamed ${stamp}`, `mgr-${stamp}@example.com`]],
-            Users: [["email", "name", "role", "department", "managerEmail", "jobTitle", "employeeCode", "status"]],
-            KPIs: [["department", "kpiName", "unit", "direction", "target", "thresholdPct", "frequency", "status"]],
-            Courses: [["courseCode", "title", "category", "status", "assessmentType"]],
-            CourseContent: [["courseCode", "position", "type", "title", "url"]],
-            QuizQuestions: [["courseCode", "questionNo", "question", "optionA", "optionB", "correctOption"]],
-            KpiCourseLinks: [["department", "kpiName", "courseCode"]],
-            KpiExclusions: [["department", "kpiName", "employeeEmail"]],
-            Actuals: [["employeeEmail", "kpiName", "cycleKey", "value", "final"]],
-          };
-        },
-      },
-    })).resolves.toEqual({ stopped: true });
-
     expect((await prisma.department.findUniqueOrThrow({ where: { id: department.id } })).name).toBe(`Sales ${stamp}`);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: employee.id } })).name).toBe("Employee");
     expect((await prisma.kpi.findUniqueOrThrow({ where: { id: kpi.id } })).name).toBe(`Calls ${stamp}`);
     expect((await prisma.course.findUniqueOrThrow({ where: { id: course.id } })).title).toBe("Course");
     expect(Number((await prisma.kpiScore.findUniqueOrThrow({ where: { id: score.id } })).value)).toBe(90);
+    expect((await prisma.kpiScore.findUniqueOrThrow({ where: { id: score.id } })).syncRunId).toBe(run.id);
     expect((await prisma.assignment.findUniqueOrThrow({ where: { id: assignment.id } })).status).toBe("ASSIGNED");
+    expect((await prisma.syncRun.findUniqueOrThrow({ where: { id: run.id } })).status).toBe("SUCCESS");
+    expect(await prisma.syncIssue.count({ where: { syncRunId: run.id } })).toBe(1);
   });
 });

@@ -9,6 +9,8 @@ Unusual, risky and "what if" situations, with the expected behaviour. Use this w
 
 ## 1. Google Sheet and sync
 
+Sheet sync is removed. The rows below are historical. Current behaviour is in `SHEET_SYNC.md` and `BUSINESS_RULES.md`.
+
 | ID | Situation | Expected behaviour | Status |
 |---|---|---|---|
 | EC-S01 | A header cell is renamed or deleted | That tab is skipped with `TAB_HEADER_MISSING`; other tabs still sync; run is PARTIAL; admin alerted | Covered (SHEET_SYNC §4) |
@@ -31,7 +33,7 @@ Unusual, risky and "what if" situations, with the expected behaviour. Use this w
 | EC-S18 | The sheet is edited to leave **no active admin** | Sync stops with `SAFETY_STOP_NO_ADMIN`; nothing changes | Default (approved) |
 | EC-S19 | First-ever sync loads 105 users and months of history | Users are created **without any email**; welcome emails wait until an admin sends them (throttled); historical results do not flood assignments (see EC-A08) | Covered |
 | EC-S20 | A later sync fixes a previously reported issue row | Row is applied normally; issue no longer reported | Covered |
-| EC-S21 | The same sheet is shared across staging and production by mistake | Prevented by separate `GOOGLE_SHEET_ID` per environment and a visible STAGING banner | Covered (RELEASE_MANAGEMENT §1) |
+| EC-S21 | The same sheet is shared across staging and production by mistake | Historical. Sheet access is removed. Staging still shows a STAGING banner | Covered (RELEASE_MANAGEMENT §1) |
 | EC-S22 | Sheet is very large or slow | One `batchGet` per run; run time limit and logging; FAILED run on timeout, retried | Default |
 
 ## 2. Users and organisation
@@ -189,7 +191,7 @@ Unusual, risky and "what if" situations, with the expected behaviour. Use this w
 | EC-D01 | No data yet (new department, first week) | Clear empty states with a hint | Covered |
 | EC-D02 | Divisions by zero (no assignments, no attempts) | Show "—" instead of 0% or errors | Default |
 | EC-D03 | Inactive users | Excluded from active metrics; included only when "include former employees" is ticked | Covered |
-| EC-D04 | Sync is stale or failing | Dashboards show "Data last synced at …" and a stale banner | Covered |
+| EC-D04 | Sync is stale or failing | Historical. Dashboards no longer show a last-synced label or stale banner | Covered |
 | EC-D05 | Manager with no reports | Empty team views | Default |
 | EC-D06 | Heatmap on a phone | Horizontal scroll with sticky first column | Covered (UI_SPEC) |
 | EC-D07 | Large exports (many thousands of rows) | Streamed or paginated; request timeout handled | Default |

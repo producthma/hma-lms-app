@@ -48,9 +48,8 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 | `/admin/courses`, `/admin/courses/[id]` | A | Course catalogue and editor: draft, details, content links, quiz questions, publish, archive |
 | `/admin/assignments` | A | Org-wide assignment monitoring with the same row actions as managers, for support cases |
 | `/admin/reviews` | A | Only submissions that no manager can grade (the submitter is a manager with no manager, or the employee has no active manager) |
-| `/admin/sync` | A | Says sheet sync no longer applies. No Sync now button |
 | `/admin/reports` | A | Report picker + filters + export |
-| `/admin/settings` | A | Pass mark, overload threshold, default deadline days, reminder days, timezone, sync safety stop |
+| `/admin/settings` | A | Pass mark, overload threshold, default deadline days, reminder days, timezone, welcome email settings, maintenance banner, feature flags |
 | `/admin/audit-log` | A | Filterable log |
 
 ## 3. Employee screens
@@ -134,19 +133,15 @@ Admins choose a department and an ended cycle, then enter raw values for that de
 ### 5.3 Courses (`/admin/courses`)
 Admins can create a draft, edit title, description, category, tags, and duration, add and edit content links and quiz questions, publish, and archive. Publish is refused until the course has content and a valid assessment. Archive keeps existing assignments. Content stays as links. Catalogue table keeps status and department filters, linked KPIs, content count, assessment type, and a problems flag. Detail shows mapped KPIs.
 
-### 5.3a Sync (`/admin/sync`)
-- The page says sheet sync no longer applies and that existing records, scores, and training stay.
-- There is no Sync now button and no stale-sheet banner.
-
 ### 5.4 Settings (`/admin/settings`)
-Pass mark, overload threshold, default deadline days, reminder days, timezone, sync safety-stop percentage. Each change audited.
+Pass mark, overload threshold, default deadline days, reminder days, timezone, welcome email settings, maintenance banner, and feature flags. Each change audited. Sync interval and safety-stop settings are gone.
 
 ### 5.5 Audit log
 Filterable table with before/after JSON diff viewer.
 
 ## 6. Component inventory (build once, reuse)
 
-`StatusBadge` (score + assignment), `KpiCard`, `Sparkline`, `TrendChart`, `Heatmap`, `ProgressBar`, `DeadlineBadge`, `SourceTag`, `StatTile`, `DataTable` (server-side pagination/sort/filter), `FilterBar`, `ConfirmDialog`, `ReasonDialog`, `EmptyState`, `CourseCard`, `ContentList`, `QuizRunner`, `FileUploader` (submission files only), `UserPicker` (assignments), `CoursePicker` (assignments), `CycleSelector`, `SyncStatusLabel`, `IssuesTable`, `NotificationBell`, `PageHeader`.
+`StatusBadge` (score + assignment), `KpiCard`, `Sparkline`, `TrendChart`, `Heatmap`, `ProgressBar`, `DeadlineBadge`, `SourceTag`, `StatTile`, `DataTable` (server-side pagination/sort/filter), `FilterBar`, `ConfirmDialog`, `ReasonDialog`, `EmptyState`, `CourseCard`, `ContentList`, `QuizRunner`, `FileUploader` (submission files only), `UserPicker` (assignments), `CoursePicker` (assignments), `CycleSelector`, `NotificationBell`, `PageHeader`.
 
 ## 7. Accessibility and quality bar
 

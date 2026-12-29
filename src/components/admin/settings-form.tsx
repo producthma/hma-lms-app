@@ -15,8 +15,6 @@ const labels: Record<string, string> = {
   defaultDeadlineDays: "Default deadline days",
   reminderDays: "Reminder days",
   timezone: "Timezone",
-  syncMassDeactivationPct: "Sync safety-stop percentage",
-  syncIntervalMinutes: "Sync interval minutes",
   welcomeEmailsMode: "Welcome emails mode",
   welcomeEmailsPerMinute: "Welcome emails per minute",
   maintenanceMessage: "Maintenance banner",

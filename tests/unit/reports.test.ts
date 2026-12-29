@@ -39,16 +39,15 @@ describe("settings validation", () => {
     expect(validateSetting("passPct", 101).ok).toBe(false);
   });
 
-  it("requires overload, deadline, sync interval, and welcome rate of at least 1", () => {
+  it("requires overload, deadline, and welcome rate of at least 1", () => {
     expect(validateSetting("overloadWarnAt", 1).ok).toBe(true);
     expect(validateSetting("defaultDeadlineDays", 0).ok).toBe(false);
-    expect(validateSetting("syncIntervalMinutes", 0).ok).toBe(false);
     expect(validateSetting("welcomeEmailsPerMinute", 0).ok).toBe(false);
   });
 
-  it("accepts a safety stop from 1 to 100", () => {
-    expect(validateSetting("syncMassDeactivationPct", 25).ok).toBe(true);
-    expect(validateSetting("syncMassDeactivationPct", 0).ok).toBe(false);
+  it("rejects leftover sync settings", () => {
+    expect(validateSetting("syncIntervalMinutes", 10).ok).toBe(false);
+    expect(validateSetting("syncMassDeactivationPct", 25).ok).toBe(false);
   });
 });
 

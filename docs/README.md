@@ -12,10 +12,10 @@ This repo is meant to be built with **Cursor**. Everything the AI needs is in th
 | `docs/Problem statement.md` | Why we are building this: problem, users, goals, scope, risks | Start here |
 | `docs/Engineering.md` | Engineering overview: architecture, decisions, modules, security, delivery plan | Orientation for developers |
 | `docs/edge-cases.md` | Unusual situations, expected behaviour, and open decisions (Q1 to Q12) | Writing logic and tests |
-| `docs/SHEET_SYNC.md` | Google Sheets one-way sync: tabs and columns, sync algorithm, validation, issue codes | Building the sync, preparing the real sheet |
+| `docs/SHEET_SYNC.md` | Sheet sync history after cleanup: what was removed, and which historical rows stay | Checking leftover sync history |
 | `docs/ARCHITECTURE.md` | Stack, folder structure, layering, conventions, env vars | Scaffolding and any structural decision |
 | `docs/DATABASE_SCHEMA.md` | Full Prisma schema + constraints and indexes | Building models, migrations, seed |
-| `docs/BUSINESS_RULES.md` | KPI scoring formulas, scores from the sheet, auto-assignment engine, assessments, user lifecycle, impact tracking, cron jobs | Writing any service logic. **Source of truth for behaviour** |
+| `docs/BUSINESS_RULES.md` | KPI scoring formulas, in-app results, auto-assignment engine, assessments, user lifecycle, impact tracking, cron jobs | Writing any service logic. **Source of truth for behaviour** |
 | `docs/API_SPEC.md` | Every endpoint, role access, request/response shape | Building route handlers and API clients |
 | `docs/UI_SPEC.md` | Routes, screens, dashboard widgets, components, states | Building pages |
 | `docs/UI_GUIDE.md` | Heading, spacing, radius, button, table, card, and status standards | Styling pages and shared UI |

@@ -7,11 +7,8 @@ export function validateSetting(key: string, value: unknown): { ok: true; key: S
   if (key === "passPct" && (!isInt(value) || value < 1 || value > 100)) {
     return { ok: false, message: "Pass mark must be from 1 to 100" };
   }
-  if ((key === "overloadWarnAt" || key === "defaultDeadlineDays" || key === "syncIntervalMinutes" || key === "welcomeEmailsPerMinute") && (!isInt(value) || value < 1)) {
+  if ((key === "overloadWarnAt" || key === "defaultDeadlineDays" || key === "welcomeEmailsPerMinute") && (!isInt(value) || value < 1)) {
     return { ok: false, message: "Value must be at least 1" };
-  }
-  if (key === "syncMassDeactivationPct" && (!isInt(value) || value < 1 || value > 100)) {
-    return { ok: false, message: "Safety stop must be from 1 to 100" };
   }
   if (key === "timezone" && (typeof value !== "string" || value.trim() === "")) {
     return { ok: false, message: "Timezone is required" };

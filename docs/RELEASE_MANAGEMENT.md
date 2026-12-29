@@ -109,13 +109,13 @@ Rules for every Prisma migration once production has data:
 | Product owner (Rutvi) | Approves scope of each release and signs off on staging |
 | Developer(s) | Build, test, prepare the release, perform the deploy and rollback |
 | Pilot user / tester | Verifies on staging |
-| Admin (HR) | Maintains the sheet and settings, watches the Sync page, communicates changes to employees |
+| Admin (HR) | Maintains people, departments, courses, and settings, and communicates changes to employees |
 
 Emergency changes: product owner approval can be given by message, but the same tests and staging check still apply.
 
 ## 12. Go-live readiness checklist
 
-- [ ] Staging environment + staging sheet working, with non-emailing mail setup
+- [ ] Staging environment working, with non-emailing mail setup
 - [ ] CI/CD: auto-deploy to staging, manual approved release to production
 - [ ] Rollback rehearsed once on staging
 - [ ] Backups running; restore tested
@@ -132,10 +132,10 @@ Details of what happens to someone mid-activity are in `BUSINESS_RULES.md` §15.
 1. **Nothing important lives only in the browser.** Quiz answers, viewed marks and submissions are saved to the server as the user goes, so a deploy, refresh or dropped connection loses nothing.
 2. **Deploys don't log anyone out.** Sessions are stateless tokens; a rolling deploy keeps serving requests while new instances start. Course videos and documents are external links (YouTube, Drive), so they play through any deploy.
 3. **Open tabs are told about updates.** After a release, a banner says "A new version is available, refresh when you're ready" (the user is never interrupted mid-quiz).
-4. **Long-running rules are snapshotted.** An attempt keeps its questions and pass mark from when it started; a score keeps the target from when it was recorded. Settings and sheet changes affect only what starts afterwards.
-5. **Background jobs are safe to overlap or repeat.** The sync and daily job are idempotent, work in small transactions and can be paused (`SYNC_PAUSED`).
+4. **Long-running rules are snapshotted.** An attempt keeps its questions and pass mark from when it started; a score keeps the target from when it was recorded. Settings changes affect only what starts afterwards.
+5. **Background jobs are safe to overlap or repeat.** The daily job is idempotent and works in small transactions.
 6. **Maintenance is announced.** Admins can show a maintenance banner in advance; planned maintenance windows are outside working hours.
 7. **Users hear about changes.** Each release shows a one-time "What's new" prompt from the changelog and keeps a history at `/whats-new`; the footer shows the version.
 8. **If something does go wrong,** roll back the app (previous build), restore data only if needed, and write it up in `INCIDENTS.md`.
 
-**Safe times to release:** early morning (before 9:00 IST) or evening; avoid the days the monthly results are loaded into the sheet and the first days of a cycle, when most syncs and training assignments happen.
+**Safe times to release:** early morning (before 9:00 IST) or evening; avoid the first days of a cycle, when most results and training assignments happen.
