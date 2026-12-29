@@ -3,8 +3,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { GraduationCap } from "lucide-react";
+
 import { Card, CardGrid, CardTitle } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
+import { IconTile } from "@/components/shared/icon-tile";
+import { ProgressBar } from "@/components/shared/progress-bar";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ViewToggle } from "@/components/shared/view-toggle";
@@ -86,19 +90,25 @@ export function TrainingBrowser({
         <CardGrid>
           {rows.map((row) => (
             <Card key={row.id}>
-              <CardTitle>
-                <Link className={uiTokens.link} href={`/training/${row.id}`}>
-                  {row.title}
-                </Link>
-              </CardTitle>
-              <div className="flex flex-wrap gap-1">
-                <StatusBadge status={row.status} />
-                {row.isOverdue ? <StatusBadge status="OVERDUE" /> : null}
-                {row.isLate ? <StatusBadge status="LATE" /> : null}
+              <div className="flex items-start gap-3">
+                <IconTile icon={GraduationCap} />
+                <div className="min-w-0 space-y-2">
+                  <CardTitle>
+                    <Link className={uiTokens.link} href={`/training/${row.id}`}>
+                      {row.title}
+                    </Link>
+                  </CardTitle>
+                  <div className="flex flex-wrap gap-1">
+                    <StatusBadge status={row.status} />
+                    {row.isOverdue ? <StatusBadge status="OVERDUE" /> : null}
+                    {row.isLate ? <StatusBadge status="LATE" /> : null}
+                  </div>
+                  <ProgressBar value={row.progressPct} label={`${row.title} progress`} />
+                  <p className="text-sm text-muted-foreground">
+                    {sourceLabel(row.source)} · KPI {row.kpiName ?? "—"} · Best {row.bestScorePct != null ? `${row.bestScorePct}%` : "—"}
+                  </p>
+                </div>
               </div>
-              <p className="text-sm text-muted-foreground">
-                {sourceLabel(row.source)} · KPI {row.kpiName ?? "—"} · {row.progressPct}% viewed · Best {row.bestScorePct != null ? `${row.bestScorePct}%` : "—"}
-              </p>
             </Card>
           ))}
         </CardGrid>

@@ -4,7 +4,16 @@ import { isEmployeeOnlyPath } from "@/server/auth/home";
 
 export type RouteDecision = "allow" | "login" | "forbidden" | "unauthenticated";
 
-const PUBLIC_PATHS = new Set(["/", "/login", "/forgot-password", "/reset-password"]);
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/login",
+  "/forgot-password",
+  "/reset-password",
+  "/hma-logo.png",
+  "/hma-cross.png",
+  "/icon.png",
+  "/apple-icon.png",
+]);
 
 export function routeDecision(input: {
   pathname: string;

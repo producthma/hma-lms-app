@@ -1,18 +1,15 @@
 import Link from "next/link";
+import { Activity } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { StatCard } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { uiTokens } from "@/lib/ui-tokens";
 
 export { StatusBadge };
 
 export function StatTile({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className={uiTokens.card}>
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="text-2xl font-semibold tabular-nums">{value}</p>
-    </div>
-  );
+  return <StatCard label={label} value={value} icon={Activity} />;
 }
 
 export function Sparkline({ values }: { values: number[] }) {

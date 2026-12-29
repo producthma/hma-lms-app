@@ -28,7 +28,7 @@ export default async function LoginPage({
       : "";
 
   return (
-    <AuthCard title="Sign in" description="KPI-Linked Training & Performance Tool">
+    <AuthCard title="Sign in" description="HMA Training">
       <LoginForm callbackUrl={callbackUrl} />
       <Link href="/forgot-password" className={`inline-flex min-h-11 items-center text-sm md:min-h-8 ${uiTokens.link}`}>
         Forgot password

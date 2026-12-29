@@ -1,5 +1,4 @@
 import { Badge } from "@/components/ui/badge";
-import { uiTokens } from "@/lib/ui-tokens";
 
 const labels: Record<string, string> = {
   NOT_STARTED: "Not started",
@@ -61,14 +60,14 @@ export function statusLabel(status: string): string {
 export function StatusBadge({ status }: { status: string | null }) {
   if (!status) {
     return (
-      <Badge variant="outline" className={`${uiTokens.radius} border-transparent bg-muted text-foreground`}>
+      <Badge variant="outline" className="h-6 rounded-full border-transparent bg-muted px-2.5 text-foreground">
         No score yet
       </Badge>
     );
   }
   const tone = tones[status] ?? "border-transparent bg-muted text-foreground";
   return (
-    <Badge variant="outline" className={`${uiTokens.radius} ${tone}`}>
+    <Badge variant="outline" className={`h-6 rounded-full px-2.5 ${tone}`}>
       {statusLabel(status)}
     </Badge>
   );

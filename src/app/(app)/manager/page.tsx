@@ -2,8 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Heatmap, StatTile } from "@/components/dashboard/widgets";
+import { Banner } from "@/components/shared/banner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
@@ -20,6 +22,16 @@ export default async function ManagerDashboardPage() {
   return (
     <section className={uiTokens.page}>
       <PageHeader title="Team dashboard" />
+      <Banner
+        eyebrow="Team"
+        title="See who needs a follow-up"
+        description={`${data.tiles.overdue} overdue and ${data.tiles.pendingReview} waiting for review.`}
+        actions={
+          <Button variant="secondary" nativeButton={false} render={<Link href="/manager/assignments" />}>
+            Open assignments
+          </Button>
+        }
+      />
       <div className="space-y-2">
         <SectionHeading>Heatmap</SectionHeading>
         <Heatmap kpis={data.heatmap.kpis} rows={data.heatmap.rows} />

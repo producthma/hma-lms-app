@@ -1,7 +1,13 @@
 import { redirect } from "next/navigation";
 
+import Link from "next/link";
+import { BookOpen } from "lucide-react";
+
 import { LibraryBrowser } from "@/components/library/library-browser";
+import { Card, CardGrid, CardTitle } from "@/components/shared/card-grid";
+import { IconTile } from "@/components/shared/icon-tile";
 import { PageHeader } from "@/components/shared/page-header";
+import { SectionHeading } from "@/components/shared/section-heading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,6 +57,30 @@ export default async function LibraryPage({
         title="Library"
         description="Published courses only."
       />
+      {categories.length > 0 ? (
+        <div className="space-y-3">
+          <SectionHeading>Categories</SectionHeading>
+          <CardGrid>
+            {categories.map((item) => {
+              const count = all.filter((course) => course.category === item).length;
+              const href = `/library?category=${encodeURIComponent(item)}&view=${view}`;
+              return (
+                <Card key={item}>
+                  <div className="flex items-start gap-3">
+                    <IconTile icon={BookOpen} />
+                    <div>
+                      <CardTitle>
+                        <Link className={uiTokens.link} href={href}>{item}</Link>
+                      </CardTitle>
+                      <p className="text-sm tabular-nums text-muted-foreground">{count} course{count === 1 ? "" : "s"}</p>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </CardGrid>
+        </div>
+      ) : null}
       <form className="grid gap-3 md:grid-cols-3" method="get">
         <input type="hidden" name="view" value={view} />
         <div className="space-y-1">

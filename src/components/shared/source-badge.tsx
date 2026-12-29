@@ -1,5 +1,4 @@
 import { Badge } from "@/components/ui/badge";
-import { uiTokens } from "@/lib/ui-tokens";
 
 const labels: Record<string, string> = {
   KPI_AUTO: "KPI",
@@ -13,7 +12,7 @@ export function sourceLabel(source: string): string {
 
 export function SourceBadge({ source }: { source: string }) {
   return (
-    <Badge variant="outline" className={`${uiTokens.radius} border-transparent bg-muted text-foreground`}>
+    <Badge variant="outline" className="h-6 rounded-full border-transparent bg-muted px-2.5 text-foreground">
       {sourceLabel(source)}
     </Badge>
   );
