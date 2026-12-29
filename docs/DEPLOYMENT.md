@@ -15,12 +15,9 @@ Copy `.env.example`. Production and staging each need their own values.
 | `APP_TIMEZONE` | Default `Asia/Kolkata` |
 | `APP_ENV` | `local`, `staging`, or `production`. Staging shows a banner and does not email real users |
 | `APP_VERSION` | Shown in the footer and `GET /api/health` |
-| `SYNC_PAUSED` | Unused after cutover. Sheet sync no longer applies |
 | `CRON_SECRET` | Bearer secret for cron routes |
 | `EMAIL_ALLOWLIST` | Comma-separated addresses that may receive email outside production |
 | `SMTP_*` | Production mail |
-| `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` | Unused after cutover. Sheet sync no longer applies |
-| `SHEET_URL` | Unused after cutover |
 | `STORAGE_DRIVER=s3` plus `S3_*` | Submission files. Vercel refuses local disk |
 | `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | Production seed only |
 
@@ -32,7 +29,7 @@ Migrations run as a release step, not when the app starts:
 npx prisma migrate deploy
 ```
 
-Take a database backup immediately before a production migration. Do not edit an applied migration. Phase 10 adds no migration.
+Take a database backup immediately before a production migration. Do not edit an applied migration. The 2026-12-29 sync cleanup adds no migration. Historical `SyncRun` and `SyncIssue` tables stay.
 
 ## Production seed
 
@@ -55,10 +52,10 @@ Everyone else is created in the app. Welcome emails stay held until an admin sen
 
 ## Cron schedules
 
-Call both with `Authorization: Bearer $CRON_SECRET`.
+Call the daily job with `Authorization: Bearer $CRON_SECRET`.
 
 - `POST /api/cron/daily` once a day at 08:00 Asia/Kolkata (02:30 UTC).
-- `POST /api/cron/sync` may still be called. It returns that sheet sync is stopped and does not change records.
+- Remove any Vercel cron that still calls `/api/cron/sync`. That route is gone.
 
 ```bash
 curl -X POST "$APP_BASE_URL/api/cron/daily" -H "Authorization: Bearer $CRON_SECRET"

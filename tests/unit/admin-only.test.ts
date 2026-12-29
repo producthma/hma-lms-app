@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { formatSyncedAt } from "@/lib/format-sync";
 import { navFor } from "@/lib/nav";
 import { homeFor, landingPath } from "@/server/auth/home";
 import { routeDecision } from "@/server/auth/routeAccess";
@@ -87,10 +86,5 @@ describe("admin-only role", () => {
       "Assignments",
       "Reviews",
     ]);
-  });
-
-  it("formats sync times in Asia/Kolkata", () => {
-    expect(formatSyncedAt("2026-12-23T09:53:31.374Z", "Asia/Kolkata")).toMatch(/23 Dec 2026/);
-    expect(formatSyncedAt("2026-12-23T09:53:31.374Z", "Asia/Kolkata")).not.toContain("T09:53");
   });
 });

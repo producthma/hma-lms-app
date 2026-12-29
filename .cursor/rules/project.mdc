@@ -11,7 +11,7 @@ Internal HR app for ~105 employees. KPI scores drive auto-assigned training. Rol
 
 ## Source of truth
 - Why and what: `docs/Problem statement.md`; overview: `docs/Engineering.md`; unusual cases: `docs/edge-cases.md` (implement and test every Covered/Default row; use the ID in test names).
-- Sheet sync: `docs/SHEET_SYNC.md`. Behaviour: `docs/BUSINESS_RULES.md` (always read the relevant section before writing logic).
+- Sheet sync history: `docs/SHEET_SYNC.md`. Behaviour: `docs/BUSINESS_RULES.md` (always read the relevant section before writing logic).
 - Data: `docs/DATABASE_SCHEMA.md`. Endpoints: `docs/API_SPEC.md`. Screens: `docs/UI_SPEC.md`. Structure: `docs/ARCHITECTURE.md`. Order of work: `docs/BUILD_PLAN.md`.
 - If a doc is ambiguous or conflicts with a request, **stop and ask** instead of guessing. Record any decision in `docs/DECISIONS.md`.
 
@@ -19,12 +19,12 @@ Internal HR app for ~105 employees. KPI scores drive auto-assigned training. Rol
 Next.js App Router + TypeScript (strict), Prisma + PostgreSQL, NextAuth credentials, Zod, Tailwind + shadcn/ui, Recharts, TanStack Query, React Hook Form, Vitest, Playwright.
 
 ## Non-negotiable rules
-0. **The app owns master data.** Admins write departments, users, and courses. Managers and admins write KPIs, exclusions, and results. Sheet sync must not apply or overwrite those records.
+0. **The app owns master data.** Admins write departments, users, and courses. Managers and admins write KPIs, exclusions, and results. Do not restore sheet sync.
 1. **Layering:** route handlers are thin (auth → Zod → service → envelope). Business logic only in `src/server/services`. Authorization only in `src/server/policies` and called from services. No Prisma in components or handlers.
 2. **Authorization on every read and write.** Never trust role or ids from the client. Managers are scoped to their team (`managerId`) and own department. Add a negative test for every scoped endpoint.
-3. **Transactions:** each synced score + auto-assign + impact update + audit happen in one `prisma.$transaction`. Send emails after commit; email failure never rolls back.
+3. **Transactions:** each confirmed score + auto-assign + impact update + audit happen in one `prisma.$transaction`. Send emails after commit; email failure never rolls back.
 4. **Idempotency:** auto-assignment and the daily cron must never create duplicates (use the partial unique index and `dedupeKey`).
-5. **History is immutable:** scores snapshot target/threshold/direction/department. Sync never hard-deletes; removal is `status = INACTIVE` in the sheet; vanished rows are only flagged.
+5. **History is immutable:** scores snapshot target/threshold/direction/department. Removal is `status = INACTIVE`. Historical `SyncRun` and `SyncIssue` rows stay.
 6. **Pure logic in pure functions** (`scoring.ts`, `cycles.ts`) with unit tests.
 7. **Settings** (pass mark, overload N, etc.) are read from the `Setting` table, never hard-coded.
 8. **Validation:** every input validated with a Zod schema in `src/schemas`, shared by client and server.

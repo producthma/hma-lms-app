@@ -2,14 +2,14 @@
 
 Build in order. Each phase ends with a working, tested vertical slice. Tick boxes as you go. **Do not start a phase until the previous phase's acceptance checks pass.**
 
-Key idea: **the app is the master for data and KPI results.** Sheet sync no longer applies. The app calculates scores, auto-assigns training, runs courses and assessments, and shows dashboards.
+Key idea: **the app is the master for data and KPI results.** Sheet sync code is removed. The app calculates scores, auto-assigns training, runs courses and assessments, and shows dashboards. Historical `SyncRun` and `SyncIssue` rows stay.
 
 Legend: **FR** = PRD requirement. "Done when" lists the acceptance checks.
 
 ---
 
 ## Phase 0 — Scaffold and tooling
-- [ ] Next.js app (TypeScript strict, App Router, Tailwind, ESLint); deps from `ARCHITECTURE.md` (incl. `googleapis`)
+- [ ] Next.js app (TypeScript strict, App Router, Tailwind, ESLint); deps from `ARCHITECTURE.md`
 - [ ] shadcn/ui base components (button, input, select, dialog, table, tabs, badge, toast, dropdown, form, skeleton, card, sheet)
 - [ ] Prisma, `.env.example`, docker-compose Postgres (dev)
 - [ ] Folder structure, `errors.ts`, response envelope + `handle()`, `db.ts`, `settings.ts`

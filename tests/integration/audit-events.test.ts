@@ -67,7 +67,6 @@ describe("audit events are written when triggered", () => {
     const { assignTraining, removeAssignment, resetAttempts, updateAssignment } = await import("@/server/services/assignment.service");
     const { gradeSubmission } = await import("@/server/services/attempt.service");
     const { updateSetting } = await import("@/server/services/settings.service");
-    const { runSync } = await import("@/server/services/sheetSync/runSync");
 
     const adminUser = await prisma.user.create({
       data: { email: `admin-${stamp}@example.com`, name: "Admin", role: "ADMIN", status: "ACTIVE" },
@@ -139,22 +138,6 @@ describe("audit events are written when triggered", () => {
       cycleKey: "2026-11",
       value: 40,
     });
-
-    const before = {
-      departments: await prisma.department.count(),
-      users: await prisma.user.count(),
-      kpis: await prisma.kpi.count(),
-      courses: await prisma.course.count(),
-      scores: await prisma.kpiScore.count(),
-      assignments: await prisma.assignment.count(),
-    };
-    await expect(runSync({ trigger: "MANUAL", actorId: adminUser.id })).resolves.toEqual({ stopped: true });
-    expect(await prisma.department.count()).toBe(before.departments);
-    expect(await prisma.user.count()).toBe(before.users);
-    expect(await prisma.kpi.count()).toBe(before.kpis);
-    expect(await prisma.course.count()).toBe(before.courses);
-    expect(await prisma.kpiScore.count()).toBe(before.scores);
-    expect(await prisma.assignment.count()).toBe(before.assignments);
 
     const renamed = `emp2-${stamp}@example.com`;
     await updateUser(actor, employee.id, { email: renamed });

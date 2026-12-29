@@ -31,10 +31,7 @@ describe("audit events from BUSINESS_RULES section 13", () => {
     });
   }
 
-  it("sheet sync no longer writes master data", () => {
-    const source = readFileSync(path.join(root, "src/server/services/sheetSync/runSync.ts"), "utf8");
-    expect(source).toContain("stopped: true");
-    expect(source).not.toContain("applyKpiSync");
-    expect(source).not.toContain("applyCourseSync");
+  it("sheet sync code is gone", () => {
+    expect(() => readFileSync(path.join(root, "src/server/services/sheetSync/runSync.ts"), "utf8")).toThrow();
   });
 });

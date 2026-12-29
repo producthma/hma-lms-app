@@ -18,5 +18,5 @@ alwaysApply: false
 - Every page: loading skeleton, empty state with next-step hint, error state with retry.
 - Never gate security in the UI only; hide nav items by role but rely on server checks.
 - Accessibility: labelled controls, keyboard operable, focus management in dialogs, `aria-live` for save results.
-- Users, departments, KPIs, courses and scores are **read-only** in the UI: no create/edit forms or score-entry grids. Show a "Data last synced at ..." label and explain that data is maintained in the Google Sheet.
+- Admins edit departments, users, and courses. Managers and admins edit KPIs and enter raw results. Nobody enters a score percent. There is no last-synced label.
 - Course content is shown as links/embeds with a "Mark as viewed" button per item.

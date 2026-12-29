@@ -20,9 +20,7 @@ const matrix: { file: string; employee: "allow" | "deny"; manager: "allow" | "de
   { file: "audit-log/route.ts", employee: "deny", manager: "deny", admin: "allow" },
   { file: "settings/route.ts", employee: "deny", manager: "deny", admin: "allow" },
   { file: "settings/[key]/route.ts", employee: "deny", manager: "deny", admin: "allow" },
-  { file: "sync/run/route.ts", employee: "deny", manager: "deny", admin: "allow" },
-  { file: "sync/runs/route.ts", employee: "deny", manager: "deny", admin: "allow" },
-  { file: "sync/status/route.ts", employee: "allow", manager: "allow", admin: "allow" },
+  { file: "sync/scores/[id]/auto-assign/route.ts", employee: "deny", manager: "deny", admin: "allow" },
   { file: "users/welcome-emails/send/route.ts", employee: "deny", manager: "deny", admin: "allow" },
   { file: "library/route.ts", employee: "allow", manager: "allow", admin: "allow" },
   { file: "assignments/route.ts", employee: "deny", manager: "allow", admin: "allow" },
@@ -86,8 +84,7 @@ function access(role: "EMPLOYEE" | "MANAGER" | "ADMIN", file: string): "allow" |
     "audit-log/route.ts",
     "settings/route.ts",
     "settings/[key]/route.ts",
-    "sync/run/route.ts",
-    "sync/runs/route.ts",
+    "sync/scores/[id]/auto-assign/route.ts",
     "users/welcome-emails/send/route.ts",
   ];
   const managerUp = ["dashboard/manager/route.ts", "assignments/route.ts", "reviews/route.ts"];

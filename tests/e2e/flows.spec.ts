@@ -73,12 +73,10 @@ test.describe("sheet to training", () => {
     await expect(page.getByRole("navigation", { name: /primary/i }).getByRole("link", { name: /^team dashboard$/i })).toBeVisible();
   });
 
-  test("admin can open users and the stopped sync page", async ({ page }) => {
+  test("admin can open users and settings without leftover sync screens", async ({ page }) => {
     await signIn(page, "admin@example.com");
     await page.goto("/admin/sync");
-    await expect(page.getByRole("heading", { name: /sync/i })).toBeVisible();
-    await expect(page.getByText(/sheet sync no longer applies/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /sync now/i })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /^sync$/i })).toHaveCount(0);
     await page.goto("/admin/users");
     await expect(page.getByRole("heading", { name: /users/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /send welcome emails/i })).toBeVisible();
@@ -88,6 +86,8 @@ test.describe("sheet to training", () => {
     await page.goto("/admin/settings");
     await expect(page.getByRole("heading", { level: 1, name: /settings/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /^save$/i }).first()).toBeVisible();
+    await expect(page.getByText(/sync interval minutes/i)).toHaveCount(0);
+    await expect(page.getByText(/sync safety-stop percentage/i)).toHaveCount(0);
   });
 
   test("employee sees assigned training and library", async ({ page }) => {

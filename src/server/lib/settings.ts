@@ -8,11 +8,9 @@ export type SettingValues = {
   passPct: number;
   overloadWarnAt: number;
   defaultDeadlineDays: number;
-  syncIntervalMinutes: number;
   timezone: string;
   welcomeEmailsMode: WelcomeEmailsMode;
   welcomeEmailsPerMinute: number;
-  syncMassDeactivationPct: number;
   reminderDays: number[];
   maintenanceMessage: string;
   featureFlags: Record<string, { enabled: boolean; adminsOnly?: boolean; departments?: string[] }>;
@@ -22,11 +20,9 @@ export const settingDefaults: SettingValues = {
   passPct: 70,
   overloadWarnAt: 5,
   defaultDeadlineDays: 30,
-  syncIntervalMinutes: 10,
   timezone: "Asia/Kolkata",
   welcomeEmailsMode: "HOLD",
   welcomeEmailsPerMinute: 20,
-  syncMassDeactivationPct: 25,
   reminderDays: [7, 1],
   maintenanceMessage: "",
   featureFlags: {},
@@ -36,11 +32,9 @@ export const settingKeys = [
   "passPct",
   "overloadWarnAt",
   "defaultDeadlineDays",
-  "syncIntervalMinutes",
   "timezone",
   "welcomeEmailsMode",
   "welcomeEmailsPerMinute",
-  "syncMassDeactivationPct",
   "reminderDays",
   "maintenanceMessage",
   "featureFlags",
@@ -52,9 +46,7 @@ type NumberSettingKey =
   | "passPct"
   | "overloadWarnAt"
   | "defaultDeadlineDays"
-  | "syncIntervalMinutes"
-  | "welcomeEmailsPerMinute"
-  | "syncMassDeactivationPct";
+  | "welcomeEmailsPerMinute";
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -93,16 +85,8 @@ export function getDefaultDeadlineDays(): Promise<number> {
   return readNumber("defaultDeadlineDays");
 }
 
-export function getSyncIntervalMinutes(): Promise<number> {
-  return readNumber("syncIntervalMinutes");
-}
-
 export function getWelcomeEmailsPerMinute(): Promise<number> {
   return readNumber("welcomeEmailsPerMinute");
-}
-
-export function getSyncMassDeactivationPct(): Promise<number> {
-  return readNumber("syncMassDeactivationPct");
 }
 
 export async function getTimezone(): Promise<string> {

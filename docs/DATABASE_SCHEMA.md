@@ -449,18 +449,18 @@ WHERE status IN ('ASSIGNED', 'IN_PROGRESS', 'PENDING_REVIEW');
 | `passPct` | 70 | Organization-wide assessment pass mark (FR-28) |
 | `overloadWarnAt` | 5 | Warn manager when active trainings > this (FR-20a) |
 | `defaultDeadlineDays` | 30 | Default when the KPI row leaves `deadlineDays` empty |
-| `syncIntervalMinutes` | 10 | Sheet sync schedule (informational; real schedule is the platform cron) |
 | `timezone` | `Asia/Kolkata` | Cycle boundaries, deadlines, cron time |
-| `welcomeEmailsMode` | `HOLD` | `HOLD` = welcome emails wait for an admin to send them; `AUTO` = send right after the sync creates the user |
+| `welcomeEmailsMode` | `HOLD` | `HOLD` = welcome emails wait for an admin to send them; `AUTO` = send right after a user is created |
 | `welcomeEmailsPerMinute` | 20 | Throttle for sending welcome emails |
-| `syncMassDeactivationPct` | 25 | Safety stop: block a sync that would deactivate more than this % of active users |
 | `reminderDays` | `[7, 1]` | Days before deadline for reminders |
+
+Existing `syncIntervalMinutes` and `syncMassDeactivationPct` rows may remain in `Setting`. The app no longer reads or lists them.
 
 ## Modelling notes
 
 - **Active assignment** = status in `ASSIGNED`, `IN_PROGRESS`, `PENDING_REVIEW`. **Overdue is derived**, not stored: `deadline < now AND status IN (ASSIGNED, IN_PROGRESS)`.
 - Score rows snapshot `target`, `threshold`, `direction`, `departmentId` at the time the score is first synced. Later KPI changes never rewrite history (FR-7, FR-2d).
-- `Department`, `User`, `Kpi`, `KpiExclusion`, `KpiCourseMapping`, `Course`, `CourseContent`, `Assessment`, `Question`, `KpiScore`, and `KpiResultDraft` are written by app services. Sheet sync no longer applies. Existing `SyncRun` and `SyncIssue` rows stay as history.
+- `Department`, `User`, `Kpi`, `KpiExclusion`, `KpiCourseMapping`, `Course`, `CourseContent`, `Assessment`, `Question`, `KpiScore`, and `KpiResultDraft` are written by app services. Sheet sync code is removed. Existing `SyncRun` and `SyncIssue` rows stay as history. Tables and columns are not dropped.
 - Employees set `INACTIVE` stay in the DB; all history is retained (FR-2b). The app never hard-deletes those records.
 - Total attempts allowed = `Assessment.maxAttempts + Assignment.attemptsBonus`.
 
