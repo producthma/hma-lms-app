@@ -1,6 +1,6 @@
 # Google Sheets One-Way Sync
 
-The Google Sheet is the **master for organisation data, KPIs, course catalogue and KPI results**. The web app reads it automatically and never writes to it. Nobody enters or edits scores in the app.
+The Google Sheet is still synced, and it remains the master for KPIs, the course catalogue and KPI results. Admins can now create and edit departments and users in the app, but sync is still on, so the next sync can overwrite those edits. The web app never writes to the sheet. Nobody enters a score percent; achievement and status are calculated from the raw result.
 
 **What stays in the app only (never in the sheet):** assignments, content progress, quiz/submission attempts, grades, impact records, notifications, audit log, passwords, personal settings. Managers still edit assignments (deadline, remove, reset attempts) and grade submissions in the app.
 

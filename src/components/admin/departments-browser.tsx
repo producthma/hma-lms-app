@@ -10,6 +10,7 @@ export type DepartmentRow = {
   name: string;
   headName: string;
   headEmail: string;
+  status: string;
 };
 
 export function DepartmentsBrowser({
@@ -31,6 +32,7 @@ export function DepartmentsBrowser({
             { key: "name", header: "Name", cell: (row) => row.name },
             { key: "head", header: "Head", cell: (row) => row.headName },
             { key: "email", header: "Head email", cell: (row) => row.headEmail },
+            { key: "status", header: "Status", cell: (row) => row.status },
           ]}
         />
       ) : departments.length === 0 ? (
@@ -42,6 +44,7 @@ export function DepartmentsBrowser({
               <CardTitle>{department.name}</CardTitle>
               <p className="text-sm">{department.headName}</p>
               <p className="text-sm text-muted-foreground">{department.headEmail}</p>
+              <p className="text-sm">{department.status}</p>
             </Card>
           ))}
         </CardGrid>

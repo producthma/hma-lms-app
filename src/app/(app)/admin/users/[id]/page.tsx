@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
+import { SyncOverwriteBanner } from "@/components/admin/sync-overwrite-banner";
+import { UserEditForm } from "@/components/admin/user-forms";
 import { ResendWelcomeButton } from "@/components/admin/welcome-actions";
 import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
@@ -11,7 +13,7 @@ import { syncedAtDescription } from "@/lib/synced-at";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
-import { getUser } from "@/server/services/user.service";
+import { getUser, listOrgPickers } from "@/server/services/user.service";
 
 export const instant = false;
 
@@ -38,6 +40,7 @@ export default async function AdminUserPage({
     throw error;
   }
 
+  const pickers = await listOrgPickers(actor);
   const assignments = user.assignmentSummary.map((row) => ({ id: row.status, status: row.status, count: row.count }));
 
   return (
@@ -47,6 +50,22 @@ export default async function AdminUserPage({
         title={user.name}
         description={await syncedAtDescription()}
         actions={<StatusBadge status={user.status} />}
+      />
+      <SyncOverwriteBanner subject="This user" />
+      <UserEditForm
+        userId={user.id}
+        status={user.status}
+        departments={pickers.departments}
+        managers={pickers.managers}
+        initial={{
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          departmentId: user.department?.id ?? "",
+          managerId: user.manager?.id ?? "",
+          jobTitle: user.jobTitle ?? "",
+          employeeCode: user.employeeCode ?? "",
+        }}
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -67,6 +86,14 @@ export default async function AdminUserPage({
             <div>
               <dt className="text-muted-foreground">Manager</dt>
               <dd>{user.manager?.name ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Job title</dt>
+              <dd>{user.jobTitle ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Employee code</dt>
+              <dd>{user.employeeCode ?? "—"}</dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Status</dt>

@@ -1,6 +1,6 @@
 # UI Specification
 
-**Data note:** users, departments, KPIs, courses and scores come from the Google Sheet and are **read-only in the app**. Every screen that shows synced data displays a small "Data last synced at ..." label. There are no create/edit forms for those entities and no score entry anywhere.
+**Data note:** admins can create and edit departments and users in the app. KPIs, courses and scores still come from the Google Sheet and stay read-only in this slice. Sheet sync is still on, so the next sync can overwrite department and user edits until cutover. Screens that show synced data still display a small "Data last synced at ..." label. Nobody enters a score percent.
 
 Design goals: clean, dense-but-readable HR dashboard; works on desktop first and is usable on mobile browsers. Use shadcn/ui components, Tailwind, lucide icons, Recharts. Light theme required; dark mode optional.
 
@@ -40,8 +40,8 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 | `/manager/assignments` | M | Auto-assignment management (FR-19) |
 | `/manager/reviews` | M | Submissions to grade |
 | `/admin` | A | Org dashboard, the admin's home page (5.3) |
-| `/admin/users`, `/admin/users/[id]` | A | Read-only user list/detail, resend welcome email |
-| `/admin/departments` | A | Read-only departments + heads |
+| `/admin/users`, `/admin/users/[id]` | A | User list/detail, create and edit, deactivate and reactivate, resend welcome email |
+| `/admin/departments` | A | Create, rename, set head, archive and restore departments |
 | `/admin/kpis`, `/admin/kpis/[id]` | A | Read-only KPI definitions across all departments, with latest results by department |
 | `/admin/courses`, `/admin/courses/[id]` | A | Read-only course catalogue (all statuses), contents, quiz preview |
 | `/admin/assignments` | A | Org-wide assignment monitoring with the same row actions as managers, for support cases |
@@ -114,8 +114,11 @@ Reuses the employee dashboard components in read-only mode with a header (name, 
 6. **Library usage:** top viewed courses, self-enrolled vs assigned split.
 7. Global filters: department, manager, date range; Export buttons (CSV/Excel).
 
-### 5.2 Users (`/admin/users`) — read-only
-Table (name, email, role, department, manager, status) with filters. Detail page shows assignments summary. Actions: **Send welcome emails** (a banner shows how many users are pending; sends to all pending in a throttled batch, or to the selected users; shows progress and failures) and **Resend welcome email** for a single user. Banner: "Users are managed in the Google Sheet (Users tab). To remove someone, set their status to INACTIVE." If a sync reported user-related issues, show a link to them.
+### 5.2 Users (`/admin/users`)
+Table (name, email, role, department, manager, status) with filters. Admins can add a user and edit role, department, manager, job title, employee code, email, and name. New users have no password until welcome is sent. Admin accounts have no department. Deactivate blocks login, cancels open assignments, and keeps history. Reactivate does not restore assignments. Detail page shows the same edit form and the assignments summary. Actions: **Send welcome emails** (a banner shows how many users are pending; sends to all pending in a throttled batch, or to the selected users; shows progress and failures) and **Resend welcome email** for a single user. Banner: sheet sync is still on, so the next sync can overwrite these edits. If a sync reported user-related issues, show a link to them.
+
+### 5.2a Departments (`/admin/departments`)
+Admins can create a department, rename it, set an active manager in that department as head, and archive it instead of deleting it. Existing ids stay the same. Archive is refused while active people still belong to the department. The same sync-overwrite banner is shown.
 
 ### 5.3 Courses (`/admin/courses`) — read-only
 Catalogue table with status filter, linked KPIs, content count, assessment type and a "problems" flag (e.g. stays DRAFT because it failed publish validation, with the reason). Detail: contents (links), quiz preview with questions/options (correct answer visible to admin), mapped KPIs.

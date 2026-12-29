@@ -1,6 +1,6 @@
 # API Specification
 
-Base path `/api`. **Organisation data, KPIs, courses and scores come from the Google Sheet (`SHEET_SYNC.md`), so the API exposes them read-only.** There are no create/update/delete endpoints for users, departments, KPIs, courses or scores. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
+Base path `/api`. Admins can create and edit departments and users. **KPIs, courses and scores still come from the Google Sheet (`SHEET_SYNC.md`) and stay read-only.** There are no create/update/delete endpoints for KPIs, courses or scores. Sheet sync is still on, so a later sync can overwrite department and user writes. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
 
 Every handler: authenticate → Zod-validate → call service → return envelope. Authorization lives in services/policies (see `BUSINESS_RULES.md` section 12).
 
@@ -15,15 +15,21 @@ Every handler: authenticate → Zod-validate → call service → return envelop
 | GET | `/me` | E M A | Profile, role, department, manager, unread notification count |
 | PATCH | `/me` | E M A | `{name?, emailNotifications?}` |
 
-## 2. Users and departments (read-only; managed in the sheet)
+## 2. Users and departments
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
 | GET | `/users` | A (M: own team) | Filters `q, role, departmentId, managerId, status, welcomePending`; `includeInactive=true` |
+| POST | `/users` | A | Creates an ACTIVE user with no password. Admin accounts have no department. |
 | GET | `/users/:id` | A, M(team), self | |
+| PATCH | `/users/:id` | A | `{name?, email?, role?, departmentId?, managerId?, jobTitle?, employeeCode?}`. Role change alerts admins. A save that leaves no active admin is refused. |
+| POST | `/users/:id/deactivate` | A | Blocks login, cancels open assignments, keeps history. Refused if the person has active reports, heads a department, or is the last active admin. |
+| POST | `/users/:id/reactivate` | A | Sets the user ACTIVE. Assignments are not restored. |
 | POST | `/users/welcome-emails/send` | A | Body `{userIds?: string[]}` (default: all pending users). Queues throttled sends (`welcomeEmailsPerMinute`); creates a fresh WELCOME token for each; sets `welcomeSentAt`; returns counts |
 | POST | `/users/:id/resend-welcome` | A | Only for users with no password set yet; sends immediately, regardless of hold mode |
-| GET | `/departments` | E M A | Includes head |
+| GET | `/departments` | E M A | Includes head and status |
+| POST | `/departments` | A | Body `{name}`. Create the department first, then add a manager and set the head. |
+| PATCH | `/departments/:id` | A | `{name?, managerId?, status?}`. Head must be an active manager in that department. `ARCHIVED` keeps the id and refuses while active people remain. |
 
 ## 3. KPIs (read-only; managed in the sheet)
 
