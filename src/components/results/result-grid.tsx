@@ -44,33 +44,56 @@ export function ResultGrid({
     return values;
   }, [rows]);
   const [values, setValues] = useState(initial);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
 
   async function save(confirm: boolean) {
     setPending(true);
     setMessage("");
-    const entries = rows.flatMap((row) =>
-      row.cells.flatMap((cell) => {
+    const entries: Array<{ userId: string; kpiId: string; cycleKey: string; value: number; reason?: string; missingReason?: boolean }> = [];
+    for (const row of rows) {
+      for (const cell of row.cells) {
         const raw = values[`${row.user.id}:${cell.kpiId}`]?.trim() ?? "";
         if (!raw || cell.excluded) {
-          return [];
+          continue;
         }
         if (!confirm && cell.confirmed) {
-          return [];
+          continue;
         }
-        return [{ userId: row.user.id, kpiId: cell.kpiId, cycleKey, value: Number(raw) }];
-      }),
-    );
+        const reason = reasons[`${row.user.id}:${cell.kpiId}`]?.trim() ?? "";
+        if (confirm && cell.confirmed && Number(raw) !== cell.confirmed.value && !reason) {
+          entries.push({ userId: row.user.id, kpiId: cell.kpiId, cycleKey, value: Number(raw), missingReason: true });
+          continue;
+        }
+        entries.push({ userId: row.user.id, kpiId: cell.kpiId, cycleKey, value: Number(raw), reason: reason || undefined });
+      }
+    }
     if (entries.length === 0) {
       setPending(false);
       setMessage(confirm ? "Enter at least one raw value to confirm." : "Enter at least one draft value.");
       return;
     }
+    if (entries.some((entry) => entry.missingReason)) {
+      setPending(false);
+      setMessage("Enter a reason for each confirmed score you change.");
+      return;
+    }
     const response = await fetch("/api/results/grid", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ departmentId, cycleKey, confirm, entries }),
+      body: JSON.stringify({
+        departmentId,
+        cycleKey,
+        confirm,
+        entries: entries.map((entry) => ({
+          userId: entry.userId,
+          kpiId: entry.kpiId,
+          cycleKey: entry.cycleKey,
+          value: entry.value,
+          reason: entry.reason,
+        })),
+      }),
     });
     const body = (await response.json()) as { error?: { message: string } };
     setPending(false);
@@ -94,6 +117,8 @@ export function ResultGrid({
           rows={rows}
           values={values}
           setValues={setValues}
+          reasons={reasons}
+          setReasons={setReasons}
           pending={pending}
           message={message}
           orientation="kpis"
@@ -107,6 +132,8 @@ export function ResultGrid({
         rows={rows}
         values={values}
         setValues={setValues}
+        reasons={reasons}
+        setReasons={setReasons}
         pending={pending}
         message={message}
         onSave={save}
@@ -120,6 +147,8 @@ function ResultGridInteractive({
   rows,
   values,
   setValues,
+  reasons,
+  setReasons,
   pending,
   message,
   onSave,
@@ -127,6 +156,8 @@ function ResultGridInteractive({
   kpis: ResultGridKpi[];
   rows: ResultGridRow[];
   values: Record<string, string>;
+  reasons: Record<string, string>;
+  setReasons: (update: (current: Record<string, string>) => Record<string, string>) => void;
   setValues: (update: (current: Record<string, string>) => Record<string, string>) => void;
   pending: boolean;
   message: string;
@@ -139,6 +170,8 @@ function ResultGridInteractive({
       rows={rows}
       values={values}
       setValues={setValues}
+      reasons={reasons}
+      setReasons={setReasons}
       pending={pending}
       message={message}
       orientation={orientation}
@@ -153,6 +186,8 @@ function ResultGridView({
   rows,
   values,
   setValues,
+  reasons,
+  setReasons,
   pending,
   message,
   orientation,
@@ -163,6 +198,8 @@ function ResultGridView({
   rows: ResultGridRow[];
   values: Record<string, string>;
   setValues: (update: (current: Record<string, string>) => Record<string, string>) => void;
+  reasons: Record<string, string>;
+  setReasons: (update: (current: Record<string, string>) => Record<string, string>) => void;
   pending: boolean;
   message: string;
   orientation: GridOrientation;
@@ -246,6 +283,30 @@ function ResultGridView({
             Confirm results
           </Button>
         </div>
+        {rows.some((row) => row.cells.some((cell) => cell.confirmed)) ? (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm">Reason for each confirmed score you change</p>
+            {rows.flatMap((row) =>
+              row.cells.flatMap((cell) => {
+                if (!cell.confirmed) {
+                  return [];
+                }
+                const key = `${row.user.id}:${cell.kpiId}`;
+                const kpi = kpis.find((item) => item.id === cell.kpiId);
+                return [
+                  <label key={key} className="block text-sm">
+                    {row.user.name} · {kpi?.name ?? "KPI"}
+                    <Input
+                      className="mt-1"
+                      value={reasons[key] ?? ""}
+                      onChange={(event) => setReasons((current) => ({ ...current, [key]: event.target.value }))}
+                    />
+                  </label>,
+                ];
+              }),
+            )}
+          </div>
+        ) : null}
         {message ? (
           <p className="mt-2 text-sm" aria-live="polite">
             {message}
@@ -401,7 +462,7 @@ function ResultCell({
 }) {
   if (cell.excluded) {
     return (
-      <span className="text-muted-foreground" title="Excluded" aria-label="Excluded">
+      <span className="text-muted-foreground" title="Not assigned" aria-label="Not assigned">
         —
       </span>
     );

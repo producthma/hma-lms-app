@@ -8,6 +8,9 @@
 - Dashboards, reports, audit log, and settings.
 - What's new prompt, version footer, health check, and maintenance banner.
 
+### Added
+- Personal KPI assignments and personal targets, with a month or quarter view on My KPIs, the manager team member page, and the admin user page.
+
 ### Changed
 - Managers have a Courses tab on `/manager/courses` with the same catalogue and editor as admins.
 - Admins can assign a course to all employees, all managers, or individuals. Managers assign within their department.

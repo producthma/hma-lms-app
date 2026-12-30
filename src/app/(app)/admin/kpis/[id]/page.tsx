@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
-import { KpiCourseLinksEditor, KpiEditor, KpiExclusionEditor } from "@/components/kpis/kpi-forms";
+import { KpiCourseLinksEditor, KpiEditor } from "@/components/kpis/kpi-forms";
 import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
@@ -88,25 +88,11 @@ export default async function AdminKpiDetailPage({
           ) : null}
         </Card>
         <Card>
-          <SectionHeading>Exclusions</SectionHeading>
-          {kpi.exclusions.length === 0 ? (
-            <EmptyState title="No exclusions" description="No one is excluded from this KPI." />
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {kpi.exclusions.map((user) => (
-                <li key={user.id}>
-                  {user.name} ({user.email})
-                </li>
-              ))}
-            </ul>
-          )}
-          {kpi.status === "ACTIVE" ? (
-            <KpiExclusionEditor
-              kpiId={kpi.id}
-              people={options.people}
-              excludedIds={kpi.exclusions.map((user) => user.id)}
-            />
-          ) : null}
+          <SectionHeading>Personal assignments</SectionHeading>
+          <EmptyState
+            title="Assign KPIs on the person's page"
+            description="Department KPIs are definitions. Add or remove a KPI and set the personal target on the person's page. New hires and transfers are not assigned automatically."
+          />
         </Card>
       </div>
       <div className="space-y-3">

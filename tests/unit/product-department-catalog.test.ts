@@ -8,6 +8,7 @@ import {
   PRODUCT_THRESHOLD_PCT,
   kpiAppliesTo,
   parseProductScriptArgs,
+  plannedAssignments,
   plannedExclusions,
   sheetPercentToApp,
 } from "@/server/lib/productDepartmentCatalog";
@@ -46,6 +47,7 @@ describe("Product department catalogue", () => {
   it("gives each person their own KPIs plus the two shared KPIs", () => {
     const exclusions = plannedExclusions();
     expect(exclusions).toHaveLength(45);
+    expect(plannedAssignments()).toHaveLength(23);
     for (const person of PRODUCT_PEOPLE) {
       const visible = PRODUCT_KPIS.filter((kpi) => kpiAppliesTo(kpi, person.key));
       const shared = visible.filter((kpi) => kpi.owners === "shared");

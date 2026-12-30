@@ -12,6 +12,8 @@ import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
 import { getUser, listOrgPickers } from "@/server/services/user.service";
+import { getPersonKpiBoard } from "@/server/services/personKpi.service";
+import { PersonKpiPanel } from "@/components/kpis/person-kpi-panel";
 
 export const instant = false;
 
@@ -38,11 +40,11 @@ export default async function AdminUserPage({
     throw error;
   }
 
-  const pickers = await listOrgPickers(actor);
+  const [pickers, board] = await Promise.all([listOrgPickers(actor), getPersonKpiBoard(actor, id)]);
   const assignments = user.assignmentSummary.map((row) => ({ id: row.status, status: row.status, count: row.count }));
 
   return (
-    <section className={uiTokens.page}>
+    <section className={`${uiTokens.page} min-w-0`}>
       <BackLink href="/admin/users">Back to users</BackLink>
       <PageHeader
         title={user.name}
@@ -63,7 +65,7 @@ export default async function AdminUserPage({
           employeeCode: user.employeeCode ?? "",
         }}
       />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <Card>
           <SectionHeading>Profile</SectionHeading>
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -114,6 +116,9 @@ export default async function AdminUserPage({
           />
         </Card>
       </div>
+      {user.role === "ADMIN" ? null : (
+        <PersonKpiPanel userId={user.id} canEdit={board.canEdit} kpis={board.kpis} availableKpis={board.availableKpis} />
+      )}
     </section>
   );
 }

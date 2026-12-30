@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
-import { KpiEditor, KpiExclusionEditor } from "@/components/kpis/kpi-forms";
+import { KpiEditor } from "@/components/kpis/kpi-forms";
 import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
-import { getKpi, listKpiEditOptions } from "@/server/services/kpi.service";
+import { getKpi } from "@/server/services/kpi.service";
 import { kpiTeamResults } from "@/server/services/score.service";
 
 export const instant = false;
@@ -30,7 +30,7 @@ export default async function ManagerKpiDetailPage({
   if (!loaded) {
     notFound();
   }
-  const { kpi, team, options } = loaded;
+  const { kpi, team } = loaded;
   const rows = team.map((row) => ({
     id: row.user.id,
     name: row.user.name,
@@ -82,25 +82,11 @@ export default async function ManagerKpiDetailPage({
           )}
         </Card>
         <Card>
-          <SectionHeading>Exclusions</SectionHeading>
-          {kpi.exclusions.length === 0 ? (
-            <EmptyState title="No exclusions" description="No one is excluded from this KPI." />
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {kpi.exclusions.map((user) => (
-                <li key={user.id}>
-                  {user.name} ({user.email})
-                </li>
-              ))}
-            </ul>
-          )}
-          {kpi.status === "ACTIVE" ? (
-            <KpiExclusionEditor
-              kpiId={kpi.id}
-              people={options.people}
-              excludedIds={kpi.exclusions.map((user) => user.id)}
-            />
-          ) : null}
+          <SectionHeading>Personal assignments</SectionHeading>
+          <EmptyState
+            title="Assign KPIs on the person's page"
+            description="Open a team member to add or remove a KPI and set their personal target. New hires are not assigned automatically."
+          />
         </Card>
       </div>
       <div className="space-y-3">
@@ -130,11 +116,8 @@ export default async function ManagerKpiDetailPage({
 async function loadKpi(actor: NonNullable<Awaited<ReturnType<typeof getCurrentActor>>>, id: string) {
   try {
     const kpi = await getKpi(actor, id);
-    const [team, options] = await Promise.all([
-      kpiTeamResults(actor, id),
-      listKpiEditOptions(actor, kpi.department.id),
-    ]);
-    return { kpi, team, options };
+    const team = await kpiTeamResults(actor, id);
+    return { kpi, team };
   } catch (error) {
     if (error instanceof AppError && (error.code === "NOT_FOUND" || error.code === "FORBIDDEN")) {
       return null;

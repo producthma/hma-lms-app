@@ -1,5 +1,5 @@
 /**
- * Create the Product department, its four people, 17 monthly KPIs, and exclusions.
+ * Create the Product department, its four people, 17 monthly KPIs, and personal assignments.
  *
  * Dry run by default. Pass --apply to write.
  * Never deletes or updates existing rows. Safe to run again.
@@ -21,13 +21,11 @@ import {
   PRODUCT_PEOPLE,
   PRODUCT_THRESHOLD_PCT,
   parseProductScriptArgs,
-  plannedExclusions,
+  plannedAssignments,
   type ProductPersonKey,
 } from "../src/server/lib/productDepartmentCatalog";
 
 loadEnvFile(".env");
-
-const EXCLUSION_REASON = "Product scorecard: this KPI belongs to another person";
 
 type Action = "create" | "skip" | "blocked";
 
@@ -42,7 +40,7 @@ type Written = {
   department: boolean;
   users: string[];
   kpis: string[];
-  exclusions: { kpiName: string; email: string }[];
+  assignments: { kpiName: string; email: string }[];
   head: boolean;
 };
 
@@ -97,7 +95,7 @@ type Plan = {
     department: boolean;
     users: ProductPersonKey[];
     kpis: string[];
-    exclusions: { kpiName: string; person: ProductPersonKey }[];
+    assignments: { kpiName: string; person: ProductPersonKey; personalTarget: number }[];
     head: boolean;
   };
 };
@@ -113,7 +111,7 @@ async function buildPlan(
     department: false,
     users: [],
     kpis: [],
-    exclusions: [],
+    assignments: [],
     head: false,
   };
 
@@ -222,26 +220,26 @@ async function buildPlan(
     }
   }
 
-  const existingExclusions =
+  const existingAssignments =
     department && existingKpis.length > 0
-      ? await prisma.kpiExclusion.findMany({
+      ? await prisma.kpiAssignment.findMany({
           where: { kpiId: { in: existingKpis.map((kpi) => kpi.id) } },
           select: { kpiId: true, userId: true },
         })
       : [];
-  const exclusionKeys = new Set(existingExclusions.map((row) => `${row.kpiId}:${row.userId}`));
-  for (const row of plannedExclusions()) {
+  const assignmentKeys = new Set(existingAssignments.map((row) => `${row.kpiId}:${row.userId}`));
+  for (const row of plannedAssignments()) {
     const person = PRODUCT_PEOPLE.find((item) => item.key === row.person);
     const user = person ? usersByEmail.get(person.email) : undefined;
     const kpi = kpiByName.get(row.kpiName.toLowerCase());
-    if (kpi && user && exclusionKeys.has(`${kpi.id}:${user.id}`)) {
+    if (kpi && user && assignmentKeys.has(`${kpi.id}:${user.id}`)) {
       continue;
     }
-    creates.exclusions.push(row);
+    creates.assignments.push(row);
   }
   lines.push({
-    action: creates.exclusions.length > 0 ? "create" : "skip",
-    text: `Exclusions to add: ${creates.exclusions.length} of ${plannedExclusions().length}`,
+    action: creates.assignments.length > 0 ? "create" : "skip",
+    text: `Personal KPI assignments to add: ${creates.assignments.length} of ${plannedAssignments().length}`,
   });
 
   return {
@@ -284,7 +282,7 @@ async function writeMissing(tx: Prisma.TransactionClient, plan: Plan): Promise<W
     department: false,
     users: [],
     kpis: [],
-    exclusions: [],
+    assignments: [],
     head: false,
   };
   const audits: Prisma.AuditLogCreateManyInput[] = [];
@@ -467,51 +465,59 @@ async function writeMissing(tx: Prisma.TransactionClient, plan: Plan): Promise<W
     }
   }
 
-  const existingExclusions = await tx.kpiExclusion.findMany({
+  const existingAssignments = await tx.kpiAssignment.findMany({
     where: { kpiId: { in: [...kpiIds.values()] } },
     select: { kpiId: true, userId: true },
   });
-  const exclusionKeys = new Set(existingExclusions.map((row) => `${row.kpiId}:${row.userId}`));
-  const missingExclusions: { kpiId: string; userId: string; kpiName: string; email: string }[] = [];
-  for (const row of plannedExclusions()) {
+  const assignmentKeys = new Set(existingAssignments.map((row) => `${row.kpiId}:${row.userId}`));
+  const missingAssignments: { kpiId: string; userId: string; kpiName: string; email: string; personalTarget: number }[] = [];
+  for (const row of plannedAssignments()) {
     const kpiId = kpiIds.get(row.kpiName);
     const person = PRODUCT_PEOPLE.find((item) => item.key === row.person);
     const userId = userIds.get(row.person);
     if (!kpiId || !person || !userId) {
-      throw new Error("Exclusion is missing a KPI or user.");
+      throw new Error("Personal KPI assignment is missing a KPI or user.");
     }
-    if (exclusionKeys.has(`${kpiId}:${userId}`)) {
+    if (assignmentKeys.has(`${kpiId}:${userId}`)) {
       continue;
     }
-    missingExclusions.push({ kpiId, userId, kpiName: row.kpiName, email: person.email });
+    missingAssignments.push({
+      kpiId,
+      userId,
+      kpiName: row.kpiName,
+      email: person.email,
+      personalTarget: row.personalTarget,
+    });
   }
-  if (missingExclusions.length > 0) {
-    await tx.kpiExclusion.createMany({
-      data: missingExclusions.map((row) => ({
+  if (missingAssignments.length > 0) {
+    await tx.kpiAssignment.createMany({
+      data: missingAssignments.map((row) => ({
         kpiId: row.kpiId,
         userId: row.userId,
-        reason: EXCLUSION_REASON,
+        personalTarget: new Prisma.Decimal(row.personalTarget),
+        assignedById: actorId,
       })),
       skipDuplicates: true,
     });
   }
 
-  const exclusionsAfterWrite = await tx.kpiExclusion.findMany({
+  const assignmentsAfterWrite = await tx.kpiAssignment.findMany({
     where: { kpiId: { in: [...kpiIds.values()] } },
-    select: { kpiId: true, userId: true },
+    select: { id: true, kpiId: true, userId: true, personalTarget: true },
   });
-  const exclusionAfterKeys = new Set(exclusionsAfterWrite.map((row) => `${row.kpiId}:${row.userId}`));
-  for (const row of missingExclusions) {
-    if (!exclusionAfterKeys.has(`${row.kpiId}:${row.userId}`)) {
-      throw new Error("Exclusion is missing after write.");
+  const assignmentAfterKeys = new Set(assignmentsAfterWrite.map((row) => `${row.kpiId}:${row.userId}`));
+  for (const row of missingAssignments) {
+    if (!assignmentAfterKeys.has(`${row.kpiId}:${row.userId}`)) {
+      throw new Error("Personal KPI assignment is missing after write.");
     }
-    written.exclusions.push({ kpiName: row.kpiName, email: row.email });
+    written.assignments.push({ kpiName: row.kpiName, email: row.email });
+    const saved = assignmentsAfterWrite.find((item) => item.kpiId === row.kpiId && item.userId === row.userId);
     audits.push({
       actorId,
-      action: "KPI_EXCLUSION_ADDED",
-      entityType: "Kpi",
-      entityId: row.kpiId,
-      after: { userId: row.userId, reason: EXCLUSION_REASON },
+      action: "KPI_PERSON_ASSIGNED",
+      entityType: "KpiAssignment",
+      entityId: saved?.id ?? row.kpiId,
+      after: { userId: row.userId, kpiId: row.kpiId, personalTarget: row.personalTarget, status: "ACTIVE" },
     });
   }
 
@@ -549,7 +555,7 @@ function printSummary(apply: boolean, plan: Plan): void {
 
 function printCounts(label: string, plan: Plan): void {
   console.log(
-    `${label}: department ${plan.creates.department ? 1 : 0}, users ${plan.creates.users.length}, KPIs ${plan.creates.kpis.length}, exclusions ${plan.creates.exclusions.length}, head ${plan.creates.head ? 1 : 0}, blocked ${plan.blocked.length}`,
+    `${label}: department ${plan.creates.department ? 1 : 0}, users ${plan.creates.users.length}, KPIs ${plan.creates.kpis.length}, assignments ${plan.creates.assignments.length}, head ${plan.creates.head ? 1 : 0}, blocked ${plan.blocked.length}`,
   );
 }
 
@@ -559,7 +565,7 @@ function printWritten(written: Written): void {
     written.department ||
     written.users.length > 0 ||
     written.kpis.length > 0 ||
-    written.exclusions.length > 0 ||
+    written.assignments.length > 0 ||
     written.head;
   if (!wroteAnything) {
     console.log("Wrote nothing. Every Product record was already present. Existing rows were left unchanged.");
@@ -578,11 +584,11 @@ function printWritten(written: Written): void {
   for (const name of written.kpis) {
     console.log(`wrote    KPI ${name}`);
   }
-  for (const row of written.exclusions) {
-    console.log(`wrote    Exclusion ${row.kpiName} · ${row.email}`);
+  for (const row of written.assignments) {
+    console.log(`wrote    Assignment ${row.kpiName} · ${row.email}`);
   }
   console.log(
-    `Wrote: department ${written.department ? 1 : 0}, users ${written.users.length}, KPIs ${written.kpis.length}, exclusions ${written.exclusions.length}, head ${written.head ? 1 : 0}`,
+    `Wrote: department ${written.department ? 1 : 0}, users ${written.users.length}, KPIs ${written.kpis.length}, assignments ${written.assignments.length}, head ${written.head ? 1 : 0}`,
   );
 }
 

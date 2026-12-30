@@ -125,6 +125,8 @@ describe("audit events are written when triggered", () => {
     await saveCourseAssessment(actor, course.id, { type: "SUBMISSION", maxAttempts: 3 });
     await updateCourse(actor, course.id, { status: "PUBLISHED" });
     await linkKpiCourse(actor, kpi.id, { courseId: course.id });
+    const { assignPersonKpi } = await import("@/server/services/personKpi.service");
+    await assignPersonKpi(actor, employee.id, { kpiId: kpi.id, personalTarget: 100 });
 
     await confirmResult(actor, {
       userId: employee.id,
@@ -137,6 +139,7 @@ describe("audit events are written when triggered", () => {
       kpiId: kpi.id,
       cycleKey: "2026-11",
       value: 40,
+      reason: "Corrected after review",
     });
 
     const renamed = `emp2-${stamp}@example.com`;

@@ -156,6 +156,17 @@ model KpiExclusion {
   @@unique([kpiId, userId])
 }
 
+model KpiAssignment {
+  id             String   @id @default(cuid())
+  kpiId          String
+  userId         String
+  personalTarget Decimal  @db.Decimal(14, 4)
+  status         String   // ACTIVE | ENDED
+  assignedById   String?
+  endedAt        DateTime?
+  @@unique([kpiId, userId])
+}
+
 // Unconfirmed raw results. Drafts do not score or assign until confirmed.
 model KpiResultDraft {
   id           String   @id @default(cuid())

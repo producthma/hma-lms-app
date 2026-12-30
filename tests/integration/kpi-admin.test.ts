@@ -150,8 +150,12 @@ describe("in-app KPI writes", () => {
       code: "FORBIDDEN",
     });
     await linkKpiCourse(admin, created.id, { courseId: course.id });
-    await excludeFromKpi(manager, created.id, { userId: employeeUser.id, reason: "Leave" });
-    await removeKpiExclusion(manager, created.id, employeeUser.id);
+    await expect(excludeFromKpi(manager, created.id, { userId: employeeUser.id, reason: "Leave" })).rejects.toMatchObject({
+      code: "BUSINESS_RULE",
+    });
+    await expect(removeKpiExclusion(manager, created.id, employeeUser.id)).rejects.toMatchObject({
+      code: "BUSINESS_RULE",
+    });
     await unlinkKpiCourse(admin, created.id, course.id);
 
     const archived = await updateKpi(admin, created.id, { status: "ARCHIVED" });

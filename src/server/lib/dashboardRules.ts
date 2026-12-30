@@ -79,7 +79,7 @@ export function needsTraining(input: {
   mappedCourseCount: number;
   hasAssignmentSinceCycle: boolean;
 }): boolean {
-  return input.latestStatus === "CRITICAL" && input.mappedCourseCount > 0 && !input.hasAssignmentSinceCycle;
+  return input.latestStatus !== "ON_TRACK" && input.latestStatus != null && !input.hasAssignmentSinceCycle;
 }
 
 function round2(value: number): number {

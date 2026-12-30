@@ -24,6 +24,33 @@ import {
 } from "@/server/lib/kpiRules";
 import { writeAudit } from "@/server/services/audit.service";
 
+export async function listMyKpis(actor: Actor) {
+  const assignments = await prisma.kpiAssignment.findMany({
+    where: { userId: actor.id, status: "ACTIVE", kpi: { status: "ACTIVE" } },
+    include: {
+      kpi: {
+        include: {
+          department: { select: { id: true, name: true } },
+          _count: { select: { courses: true } },
+        },
+      },
+    },
+    orderBy: { kpi: { name: "asc" } },
+  });
+  return assignments.map((row) => ({
+    id: row.kpi.id,
+    name: row.kpi.name,
+    unit: row.kpi.unit,
+    direction: row.kpi.direction,
+    frequency: row.kpi.frequency,
+    target: Number(row.personalTarget),
+    thresholdPct: row.kpi.thresholdPct,
+    status: row.kpi.status,
+    department: row.kpi.department,
+    linkedCourseCount: row.kpi._count.courses,
+  }));
+}
+
 export async function listKpis(
   actor: Actor,
   filters: { departmentId?: string; status?: "ACTIVE" | "ARCHIVED" },
@@ -37,7 +64,7 @@ export async function listKpis(
       departmentId,
       status: filters.status,
       ...(actor.role === "EMPLOYEE"
-        ? { exclusions: { none: { userId: actor.id } } }
+        ? { personAssignments: { some: { userId: actor.id, status: "ACTIVE" } } }
         : {}),
     },
     include: {
@@ -76,7 +103,10 @@ export async function getKpi(actor: Actor, id: string) {
   if (actor.role !== "ADMIN" && kpi.departmentId !== actor.departmentId) {
     throw new AppError("FORBIDDEN", "You cannot view this KPI");
   }
-  if (actor.role === "EMPLOYEE" && kpi.exclusions.some((exclusion) => exclusion.userId === actor.id)) {
+  const personal = await prisma.kpiAssignment.findUnique({
+    where: { kpiId_userId: { kpiId: kpi.id, userId: actor.id } },
+  });
+  if (actor.role === "EMPLOYEE" && personal?.status !== "ACTIVE") {
     throw new AppError("NOT_FOUND", "KPI not found");
   }
   const excludedUsers =
@@ -93,7 +123,9 @@ export async function getKpi(actor: Actor, id: string) {
     unit: kpi.unit,
     direction: kpi.direction,
     frequency: kpi.frequency,
-    target: Number(kpi.target),
+    target: actor.role === "EMPLOYEE" && personal?.status === "ACTIVE" ? Number(personal.personalTarget) : Number(kpi.target),
+    departmentTarget: Number(kpi.target),
+    personalTarget: personal?.status === "ACTIVE" ? Number(personal.personalTarget) : null,
     thresholdPct: kpi.thresholdPct,
     status: kpi.status,
     consecutiveCycles: kpi.ruleConsecutiveCycles,
@@ -366,70 +398,17 @@ export async function unlinkKpiCourse(actor: Actor, kpiId: string, courseId: str
 }
 
 export async function excludeFromKpi(actor: Actor, kpiId: string, input: KpiExclusionInput) {
-  return prisma.$transaction(async (tx) => {
-    const kpi = await tx.kpi.findUnique({
-      where: { id: kpiId },
-      select: { id: true, departmentId: true, status: true },
-    });
-    if (!kpi) {
-      throw new AppError("NOT_FOUND", "KPI not found");
-    }
-    assertCanEditKpis(actor, kpi.departmentId);
-    if (kpi.status !== "ACTIVE") {
-      throw new AppError("BUSINESS_RULE", "Restore the KPI before changing exclusions");
-    }
-    const user = await tx.user.findUnique({
-      where: { id: input.userId },
-      select: { id: true, departmentId: true, role: true, status: true },
-    });
-    if (!user || user.departmentId !== kpi.departmentId || user.role === "ADMIN") {
-      throw new AppError("BUSINESS_RULE", "Exclude someone from this KPI's department");
-    }
-    const saved = await tx.kpiExclusion.upsert({
-      where: { kpiId_userId: { kpiId, userId: user.id } },
-      update: { reason: blankToNull(input.reason) },
-      create: { kpiId, userId: user.id, reason: blankToNull(input.reason) },
-    });
-    await writeAudit(tx, {
-      actorId: actor.id,
-      action: "KPI_EXCLUSION_ADDED",
-      entityType: "Kpi",
-      entityId: kpiId,
-      after: { userId: user.id, reason: saved.reason },
-    });
-    return { kpiId, userId: user.id, reason: saved.reason };
-  });
+  void actor;
+  void kpiId;
+  void input;
+  throw new AppError("BUSINESS_RULE", "Personal KPI assignments replaced exclusions");
 }
 
 export async function removeKpiExclusion(actor: Actor, kpiId: string, userId: string) {
-  return prisma.$transaction(async (tx) => {
-    const kpi = await tx.kpi.findUnique({
-      where: { id: kpiId },
-      select: { id: true, departmentId: true, status: true },
-    });
-    if (!kpi) {
-      throw new AppError("NOT_FOUND", "KPI not found");
-    }
-    assertCanEditKpis(actor, kpi.departmentId);
-    if (kpi.status !== "ACTIVE") {
-      throw new AppError("BUSINESS_RULE", "Restore the KPI before changing exclusions");
-    }
-    const existing = await tx.kpiExclusion.findUnique({
-      where: { kpiId_userId: { kpiId, userId } },
-    });
-    if (!existing) {
-      throw new AppError("NOT_FOUND", "Exclusion not found");
-    }
-    await tx.kpiExclusion.delete({ where: { id: existing.id } });
-    await writeAudit(tx, {
-      actorId: actor.id,
-      action: "KPI_EXCLUSION_REMOVED",
-      entityType: "Kpi",
-      entityId: kpiId,
-      before: { userId },
-    });
-    return { kpiId, userId };
-  });
+  void actor;
+  void kpiId;
+  void userId;
+  throw new AppError("BUSINESS_RULE", "Personal KPI assignments replaced exclusions");
 }
 
 function blankToNull(value: string | null | undefined): string | null {

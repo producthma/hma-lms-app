@@ -4,7 +4,7 @@ import { KpisBrowser } from "@/components/kpis/kpis-browser";
 import { PageHeader } from "@/components/shared/page-header";
 import { parseListView, uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
-import { listKpis } from "@/server/services/kpi.service";
+import { listMyKpis } from "@/server/services/kpi.service";
 
 export const instant = false;
 
@@ -19,12 +19,12 @@ export default async function KpisPage({
   }
   const params = await searchParams;
   const view = parseListView(text(params.view)) ?? "table";
-  const kpis = await listKpis(actor, { status: "ACTIVE" });
+  const kpis = await listMyKpis(actor);
   return (
     <section className={uiTokens.page}>
       <PageHeader
         title="My KPIs"
-        description="Managers and admins maintain KPI definitions. Results stay read-only, and the next sheet sync can still overwrite a definition."
+        description="Your assigned KPIs and personal targets. Results stay read-only."
       />
       <KpisBrowser
         view={view}

@@ -34,6 +34,10 @@ enum KpiStatus {
   ACTIVE
   ARCHIVED
 }
+enum KpiAssignmentStatus {
+  ACTIVE
+  ENDED
+}
 enum ScoreStatus {
   ON_TRACK
   AT_RISK
@@ -97,6 +101,7 @@ enum NotificationType {
   SUBMISSION_PENDING_REVIEW
   TRAINING_FAILED
   KPI_SCORE_RECORDED
+  KPI_NO_COURSE_FOUND
   SYNC_FAILED
   ROLE_CHANGED_ALERT
   WELCOME
@@ -141,6 +146,8 @@ model User {
   updatedAt          DateTime   @updatedAt
 
   scores             KpiScore[] @relation("ScoreEmployee")
+  kpiAssignments     KpiAssignment[] @relation("PersonKpi")
+  kpiAssignmentsMade KpiAssignment[] @relation("PersonKpiAssignedBy")
   resultDrafts       KpiResultDraft[] @relation("DraftEmployee")
   enteredDrafts      KpiResultDraft[] @relation("DraftEnteredBy")
   assignments        Assignment[] @relation("AssignmentUser")
@@ -190,6 +197,7 @@ model Kpi {
 
   courses       KpiCourseMapping[]
   exclusions    KpiExclusion[]
+  personAssignments KpiAssignment[]
   scores        KpiScore[]
   resultDrafts  KpiResultDraft[]
   impacts       ImpactRecord[]
@@ -206,6 +214,26 @@ model KpiExclusion {
   userId String
   reason String?
   @@unique([kpiId, userId])
+}
+
+// Explicit per-person KPI membership. The department KPI stays the definition;
+// personalTarget is the benchmark. Ending keeps the row and score history.
+model KpiAssignment {
+  id             String              @id @default(cuid())
+  kpiId          String
+  kpi            Kpi                 @relation(fields: [kpiId], references: [id])
+  userId         String
+  user           User                @relation("PersonKpi", fields: [userId], references: [id])
+  personalTarget Decimal             @db.Decimal(14, 4)
+  status         KpiAssignmentStatus @default(ACTIVE)
+  assignedById   String?
+  assignedBy     User?               @relation("PersonKpiAssignedBy", fields: [assignedById], references: [id])
+  endedAt        DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([kpiId, userId])
+  @@index([userId, status])
 }
 
 // Unconfirmed raw results. Drafts do not score or assign until confirmed.

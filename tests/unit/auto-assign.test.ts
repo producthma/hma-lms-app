@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { overloaded, planAutoAssign, type ScoreSnap } from "@/server/lib/autoAssignRules";
+import { keywordScore, pickLibraryMatch } from "@/server/lib/courseMatch";
 import { aggregateImpact, fillImpactSlots, impactDelta, overlapNote } from "@/server/lib/impactRules";
+import { missedPersonalTarget, metPersonalTarget } from "@/server/lib/personKpiRules";
 import { endOfZonedDay } from "@/server/lib/trainingRules";
 
 const now = new Date("2026-12-18T06:00:00.000Z");
@@ -14,130 +16,155 @@ function plan(overrides: Partial<Parameters<typeof planAutoAssign>[0]> = {}) {
   return planAutoAssign({
     kpiStatus: "ACTIVE",
     userStatus: "ACTIVE",
-    excluded: false,
+    assigned: true,
     frequency: "MONTHLY",
-    consecutiveCycles: 1,
-    latest: score("2026-11"),
-    recent: [score("2026-11")],
-    courses: [
-      { id: "c1", status: "PUBLISHED" },
-      { id: "c2", status: "PUBLISHED" },
-      { id: "c3", status: "PUBLISHED" },
+    score: score("2026-11"),
+    linkedCourses: [
+      { id: "c2", status: "PUBLISHED", courseCode: "CS-102", title: "Discovery" },
+      { id: "c1", status: "PUBLISHED", courseCode: "CS-101", title: "Objections" },
     ],
-    activeCourseIds: [],
-    assignedForScoreCourseIds: [],
+    libraryCourses: [],
+    heldCourseIds: [],
+    alreadyAutoForScore: false,
+    kpiName: "Calls",
+    kpiDescription: "Outbound calls",
     now,
+    applyStaleness: true,
     ...overrides,
   });
 }
 
 describe("auto-assignment", () => {
-  it("EC-A01 assigns every published mapped course with no cap", () => {
-    const courses = Array.from({ length: 8 }, (_, index) => ({ id: `c${index}`, status: "PUBLISHED" as const }));
-    expect(plan({ courses }).assignCourseIds).toHaveLength(8);
-    expect(plan().assignCourseIds).toEqual(["c1", "c2", "c3"]);
+  it("assigns one linked course in courseCode then title order", () => {
+    expect(plan().assignCourseIds).toEqual(["c1"]);
   });
 
-  it("EC-A02 skips a draft or archived mapped course", () => {
+  it("skips a draft or archived mapped course", () => {
     const result = plan({
-      courses: [
-        { id: "draft", status: "DRAFT" },
-        { id: "old", status: "ARCHIVED" },
-        { id: "live", status: "PUBLISHED" },
+      linkedCourses: [
+        { id: "draft", status: "DRAFT", courseCode: "CS-100", title: "Draft" },
+        { id: "live", status: "PUBLISHED", courseCode: "CS-101", title: "Live" },
       ],
     });
     expect(result.assignCourseIds).toEqual(["live"]);
-    expect(result.skipped.map((item) => item.reason)).toEqual(["NOT_PUBLISHED", "NOT_PUBLISHED"]);
   });
 
-  it("EC-A03 skips a course that is already active", () => {
-    const result = plan({ activeCourseIds: ["c2"] });
-    expect(result.assignCourseIds).toEqual(["c1", "c3"]);
-    expect(result.skipped).toContainEqual({ courseId: "c2", reason: "ALREADY_ACTIVE" });
+  it("skips a course the person already has, including a completed one", () => {
+    const result = plan({ heldCourseIds: ["c1"] });
+    expect(result.assignCourseIds).toEqual(["c2"]);
   });
 
-  it("EC-A04 assigns a course once when two critical KPIs map to it", () => {
-    const second = plan({ activeCourseIds: ["c1", "c2", "c3"] });
-    expect(second.assignCourseIds).toEqual([]);
-    expect(second.skipped.every((item) => item.reason === "ALREADY_ACTIVE")).toBe(true);
+  it("matches the library when every linked course is already held", () => {
+    const result = plan({
+      heldCourseIds: ["c1", "c2"],
+      libraryCourses: [
+        {
+          id: "lib",
+          courseCode: "CS-200",
+          title: "Outbound calls clinic",
+          description: null,
+          category: "Sales",
+          skillTags: ["calls"],
+          status: "PUBLISHED",
+        },
+      ],
+    });
+    expect(result.assignCourseIds).toEqual(["lib"]);
   });
 
-  it("EC-A05 creates nothing new when the same score is synced again", () => {
-    const result = plan({ assignedForScoreCourseIds: ["c1", "c2", "c3"], activeCourseIds: ["c1", "c2", "c3"] });
+  it("assigns nothing and flags no course when the library score is 0", () => {
+    const result = plan({
+      linkedCourses: [],
+      libraryCourses: [
+        {
+          id: "other",
+          courseCode: "CS-300",
+          title: "Unrelated",
+          description: null,
+          category: "Finance",
+          skillTags: ["tax"],
+          status: "PUBLISHED",
+        },
+      ],
+    });
     expect(result.assignCourseIds).toEqual([]);
+    expect(result.noCourse).toBe(true);
   });
 
-  it("EC-A06 does not recreate an assignment the manager removed for the same score", () => {
-    const result = plan({ assignedForScoreCourseIds: ["c1"], activeCourseIds: [] });
-    expect(result.assignCourseIds).toEqual(["c2", "c3"]);
-    expect(result.skipped).toContainEqual({ courseId: "c1", reason: "ALREADY_ASSIGNED_FOR_SCORE" });
+  it("does not assign a second course for the same KPI month", () => {
+    expect(plan({ alreadyAutoForScore: true }).skipped[0]?.reason).toBe("ALREADY_ASSIGNED_FOR_KPI_MONTH");
   });
 
-  it("EC-A07 leaves existing training alone when the score is corrected to on track", () => {
-    const result = plan({ latest: score("2026-11", "ON_TRACK", 110), recent: [score("2026-11", "ON_TRACK", 110)] });
+  it("does not assign when achievement meets the personal target", () => {
+    const result = plan({ score: score("2026-11", "ON_TRACK", 100) });
     expect(result.assignCourseIds).toEqual([]);
-    expect(result.skipped[0]?.reason).toBe("NOT_CRITICAL");
+    expect(result.skipped[0]?.reason).toBe("NOT_MISSED");
   });
 
-  it("EC-A08 does not assign from a stale historical cycle", () => {
-    const result = plan({ latest: score("2026-08"), recent: [score("2026-08")] });
-    expect(result.assignCourseIds).toEqual([]);
+  it("treats an at-risk score below 100 as a miss", () => {
+    expect(plan({ score: score("2026-11", "AT_RISK", 90) }).assignCourseIds).toEqual(["c1"]);
+  });
+
+  it("does not assign from a stale historical cycle on confirm", () => {
+    const result = plan({ score: score("2026-08") });
     expect(result.skipped[0]?.reason).toBe("STALE_CYCLE");
   });
 
-  it("EC-A09 recognises a streak after a late earlier result arrives", () => {
-    const result = plan({
-      consecutiveCycles: 2,
-      latest: score("2026-11"),
-      recent: [score("2026-11"), score("2026-10")],
-    });
-    expect(result.assignCourseIds).toHaveLength(3);
+  it("re-checks a stale edited cycle when staleness is off", () => {
+    expect(plan({ score: score("2026-08"), applyStaleness: false }).assignCourseIds).toEqual(["c1"]);
   });
 
-  it("EC-A10 breaks the streak when a cycle in between has no result", () => {
-    const result = plan({
-      consecutiveCycles: 2,
-      latest: score("2026-11"),
-      recent: [score("2026-11"), score("2026-09")],
-    });
-    expect(result.assignCourseIds).toEqual([]);
-    expect(result.skipped[0]?.reason).toBe("NO_STREAK");
+  it("does not use consecutiveCycles: one miss is enough", () => {
+    expect(plan({ score: score("2026-11") }).assignCourseIds).toHaveLength(1);
   });
 
-  it("requires two consecutive critical cycles when N is 2", () => {
-    const first = plan({ consecutiveCycles: 2, recent: [score("2026-11")] });
-    expect(first.skipped[0]?.reason).toBe("NO_STREAK");
-    const second = plan({ consecutiveCycles: 2, recent: [score("2026-11"), score("2026-10")] });
-    expect(second.assignCourseIds).toHaveLength(3);
-  });
-
-  it("does not trigger for an excluded or inactive employee or an archived KPI", () => {
-    expect(plan({ excluded: true }).skipped[0]?.reason).toBe("EXCLUDED");
+  it("does not trigger without a personal assignment, for an inactive employee, or for an archived KPI", () => {
+    expect(plan({ assigned: false }).skipped[0]?.reason).toBe("NOT_ASSIGNED");
     expect(plan({ userStatus: "INACTIVE" }).skipped[0]?.reason).toBe("INACTIVE");
     expect(plan({ kpiStatus: "ARCHIVED" }).skipped[0]?.reason).toBe("ARCHIVED_KPI");
   });
 
-  it("EC-A11 assigns again after an earlier completion when nothing is active", () => {
-    expect(plan({ activeCourseIds: [], assignedForScoreCourseIds: [] }).assignCourseIds).toHaveLength(3);
-  });
-
-  it("EC-A12 warns when active trainings are above the overload setting", () => {
+  it("warns when active trainings are above the overload setting", () => {
     expect(overloaded(6, 5)).toBe(true);
     expect(overloaded(5, 5)).toBe(false);
   });
 
-  it("EC-A13 does not remove existing assignments when links change", () => {
-    const result = plan({ courses: [{ id: "c9", status: "PUBLISHED" }], activeCourseIds: ["c1"] });
-    expect(result.assignCourseIds).toEqual(["c9"]);
-  });
-
-  it("EC-A14 sets the deadline to the end of that day in Asia/Kolkata", () => {
+  it("sets the deadline to the end of that day in Asia/Kolkata", () => {
     expect(endOfZonedDay("2027-01-17").toISOString()).toBe("2027-01-17T18:29:59.000Z");
   });
+});
 
-  it("EC-A15 treats a unique conflict as a skipped duplicate rather than a second assignment", () => {
-    const result = plan({ activeCourseIds: ["c1"] });
-    expect(result.assignCourseIds).not.toContain("c1");
+describe("personal target miss rule", () => {
+  it("marks achievement of 100 or more as met in both directions", () => {
+    expect(metPersonalTarget(100)).toBe(true);
+    expect(missedPersonalTarget(99.99)).toBe(true);
+    expect(missedPersonalTarget(100)).toBe(false);
+  });
+});
+
+describe("library match", () => {
+  it("scores keyword overlap and breaks ties by courseCode", () => {
+    expect(
+      keywordScore("outbound calls", {
+        id: "a",
+        courseCode: "B",
+        title: "Calls clinic",
+        description: null,
+        category: "Sales",
+        skillTags: [],
+        status: "PUBLISHED",
+      }),
+    ).toBe(1);
+    const picked = pickLibraryMatch(
+      "Calls",
+      null,
+      [
+        { id: "b", courseCode: "CS-2", title: "Calls two", description: null, category: "Sales", skillTags: [], status: "PUBLISHED" },
+        { id: "a", courseCode: "CS-1", title: "Calls one", description: null, category: "Sales", skillTags: [], status: "PUBLISHED" },
+      ],
+      [],
+    );
+    expect(picked?.id).toBe("a");
   });
 });
 

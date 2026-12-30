@@ -90,6 +90,9 @@ describe("in-app KPI results", () => {
       },
     });
     await prisma.kpiCourseMapping.create({ data: { kpiId: kpi.id, courseId: course.id } });
+    await prisma.kpiAssignment.create({
+      data: { kpiId: kpi.id, userId: employeeUser.id, personalTarget: 100 },
+    });
 
     const admin = { id: adminUser.id, role: "ADMIN" as const, departmentId: null };
     const manager = { id: managerUser.id, role: "MANAGER" as const, departmentId: sales.id };
@@ -132,6 +135,7 @@ describe("in-app KPI results", () => {
       kpiId: kpi.id,
       cycleKey,
       value: 90,
+      reason: "Recounted calls",
     });
     expect(corrected.id).toBe(confirmed.id);
     expect(corrected.achievementPct).toBe(90);

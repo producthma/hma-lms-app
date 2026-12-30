@@ -1,6 +1,6 @@
 # API Specification
 
-Base path `/api`. Admins can create and edit departments, users, and courses. Managers and admins can create and edit KPIs and exclusions. Admins can link and unlink KPI courses. Managers can enter and correct raw KPI results for their own team, and admins can do this for every department. Score reads stay calculated by the app. Sheet sync is removed, so in-app writes are not overwritten. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
+Base path `/api`. Admins can create and edit departments, users, and courses. Managers and admins can create and edit KPIs and assign personal KPIs. Admins can link and unlink KPI courses. Managers can enter and correct raw KPI results for their own team, and admins can do this for every department. Score reads stay calculated by the app. Sheet sync is removed, so in-app writes are not overwritten. All endpoints require authentication except those marked **public**. Envelope, error codes and pagination are defined in `ARCHITECTURE.md` section 6. Roles: **E** employee, **M** manager (scoped to own team/department), **A** admin. "Self" means the authenticated user.
 
 Every handler: authenticate → Zod-validate → call service → return envelope. Authorization lives in services/policies (see `BUSINESS_RULES.md` section 12).
 
@@ -41,17 +41,21 @@ Every handler: authenticate → Zod-validate → call service → return envelop
 | PATCH | `/kpis/:id` | M A | Edit or archive. Target, threshold, and rule changes apply only to later scores. Direction and frequency stay locked once scores exist. Archive keeps the id. |
 | POST | `/kpis/:id/courses` | A | Link an existing course. |
 | DELETE | `/kpis/:id/courses/:courseId` | A | Remove a course link. |
-| POST | `/kpis/:id/exclusions` | M A | Exclude someone in the KPI department. |
-| DELETE | `/kpis/:id/exclusions/:userId` | M A | Remove an exclusion. |
+| POST | `/kpis/:id/exclusions` | M A | Refused. Personal assignments replaced exclusions. |
+| DELETE | `/kpis/:id/exclusions/:userId` | M A | Refused. Personal assignments replaced exclusions. |
+| GET | `/users/:id/kpis` | self, M(team), A | Personal assignments and month/quarter history |
+| POST | `/users/:id/kpis` | M(team, not self) A | `{kpiId, personalTarget?}`. Default target is `Kpi.target`. |
+| PATCH | `/users/:id/kpis/:kpiId` | M(team, not self) A | `{personalTarget}`. Does not rewrite past scores. |
+| DELETE | `/users/:id/kpis/:kpiId` | M(team, not self) A | Ends the assignment. Scores stay. |
 
-## 4. Scores (read-only; calculated from the sheet's Actuals)
+## 4. Scores (calculated from the raw result)
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
 | GET | `/scores` | self, M(team), A | Filters `userId, kpiId, cycleKey, from, to, departmentId` |
 | GET | `/results` | M A | Cycle grid of raw values, drafts, and confirmed scores |
-| POST | `/results` | M A | Save a draft or confirm one raw result. Confirm calculates achievement and status. |
-| POST | `/results/grid` | M A | Save or confirm a department cycle grid |
+| POST | `/results` | M A | Save a draft or confirm one raw result. Confirm calculates achievement and status. Correcting a confirmed score needs `reason`. |
+| POST | `/results/grid` | M A | Save or confirm a department cycle grid. Each changed confirmed cell needs its own `reason`. |
 | GET | `/scores/grid` | M A | Query `cycleKey, departmentId?`; read-only team × KPI grid for the heatmap (latest status + achievement %) |
 | GET | `/scores/history` | self, M(team), A | Query `userId, kpiId`; series with target/threshold snapshots for trend charts |
 

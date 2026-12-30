@@ -1,6 +1,7 @@
 import { PrismaClient, type AssessmentType, type ContentType, type CourseStatus } from "@prisma/client";
 import bcrypt from "bcrypt";
 
+import { getCycleBounds } from "../src/server/lib/cycles";
 import { settingDefaults, settingKeys } from "../src/server/lib/settings";
 
 /**
@@ -309,6 +310,42 @@ async function main(): Promise<void> {
       });
     }
   }
+
+  const salesPeople = await prisma.user.findMany({
+    where: { departmentId: sales.id, role: { not: "ADMIN" } },
+    select: { id: true },
+  });
+  for (const person of salesPeople) {
+    await prisma.kpiAssignment.upsert({
+      where: { kpiId_userId: { kpiId: calls.id, userId: person.id } },
+      update: {},
+      create: { kpiId: calls.id, userId: person.id, personalTarget: 100 },
+    });
+  }
+
+  const salesEmployee = await prisma.user.findUniqueOrThrow({
+    where: { email: "sales.employee@example.com" },
+    select: { id: true },
+  });
+  const november = getCycleBounds("2026-11", "Asia/Kolkata");
+  await prisma.kpiScore.upsert({
+    where: { kpiId_userId_cycleKey: { kpiId: calls.id, userId: salesEmployee.id, cycleKey: "2026-11" } },
+    update: {},
+    create: {
+      kpiId: calls.id,
+      userId: salesEmployee.id,
+      departmentId: sales.id,
+      cycleKey: "2026-11",
+      cycleStart: november.cycleStart,
+      cycleEnd: november.cycleEnd,
+      value: 80,
+      targetAtTime: 100,
+      thresholdAtTime: 80,
+      directionAtTime: "HIGHER_IS_BETTER",
+      achievementPct: 80,
+      status: "AT_RISK",
+    },
+  });
 
   for (const courseCode of ["CS-101", "CS-108"]) {
     const courseId = courseIds.get(courseCode);

@@ -1,6 +1,6 @@
 # Business Rules
 
-This is the **source of truth for behaviour**. Admins can write departments and users in the app. Managers and admins can write courses in the app. Managers and admins can write KPI definitions and exclusions in the app, and admins can change KPI course links. Managers can enter and correct KPI results for their own team, and admins can do this for every department. Employees only view. People enter the raw result, and the app calculates achievement and status. Sheet sync no longer applies, so in-app department, user, KPI, course, and result edits are not overwritten. Existing records, scores, and training stay. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
+This is the **source of truth for behaviour**. Admins can write departments and users in the app. Managers and admins can write courses in the app. Managers and admins can write KPI definitions in the app, and admins can change KPI course links. Personal KPI assignments and personal targets replace department exclusions. Managers can enter and correct KPI results for their own team, and admins can do this for every department. Employees only view. People enter the raw result, and the app calculates achievement and status. Sheet sync no longer applies, so in-app department, user, KPI, course, and result edits are not overwritten. Existing records, scores, and training stay. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
 
 ## 1. Cycles (`src/server/lib/cycles.ts`)
 
@@ -31,7 +31,7 @@ pct < thresholdPct               -> CRITICAL
 
 Validation: `target > 0`; `1 <= thresholdPct <= 99`; `value >= 0`.
 
-**Only `CRITICAL` triggers training** (the KPI's "threshold for triggering training", FR-6). `AT_RISK` is a warning on dashboards but does not auto-assign.
+Status bands stay for display: `ON_TRACK` at 100% or above, `AT_RISK` from the KPI `thresholdPct` up to but not including 100%, and `CRITICAL` below that threshold. The `thresholdPct` column stays. It no longer decides auto-assignment. A confirmed result **misses** when achievement is below 100% of the personal target snapshot. Achievement of exactly 100% is met, in both directions.
 
 ## 3. KPI management rules — FR-5 to FR-9
 
@@ -42,8 +42,10 @@ Managers can create and edit KPIs and exclusions for their own department. Admin
   - Changes to `target`, `thresholdPct`, rule fields apply **only to later scores**. Existing scores keep their snapshots and are not recalculated.
   - Changing `direction` or `frequency` of a KPI that already has scores is **rejected** with `KPI_LOCKED_FIELD`: add a new KPI row and archive the old one.
   - `status = ARCHIVED`: hidden from current views, kept in history, never triggers assignments.
-- **Department-specific (FR-8):** every active employee gets the active KPIs of their department, except where the `KpiExclusions` tab excludes them. An excluded KPI is not shown for that employee and never triggers.
-- **Employee changes department (FR-2d):** old scores stay with the old KPIs (`KpiScore.departmentId` is a snapshot); the new department's KPIs apply from the next scores.
+- **Personal assignment (FR-8):** a person has a KPI only when an active `KpiAssignment` exists. The department KPI stays the definition (name, unit, frequency, direction). `personalTarget` is the benchmark. `Kpi.target` stays as the default for a new assignment and stays editable. Existing `KpiExclusion` rows stay; the app no longer writes them.
+- **Who assigns:** an admin for anyone except admin accounts; a manager for people the Team screen shows (reports only, not themselves). Employees cannot. Only KPIs from the person's own department. Removing a personal KPI ends it going forward and keeps scores. A new hire, transfer, or new department KPI does **not** create assignments automatically.
+- **Snapshot:** a new score stores the personal target as `targetAtTime`. Changing a personal target never rewrites past scores.
+- **Employee changes department (FR-2d):** old scores stay with the old KPIs (`KpiScore.departmentId` is a snapshot). A transfer does **not** create assignments for the new department. An admin or manager assigns those KPIs explicitly.
 - **Who can edit KPIs (FR-9):** a manager for their own department, and an admin for every department. Employees cannot edit. The app records the signed-in actor on each write.
 
 ## 4. KPI scores — FR-10 to FR-14
@@ -52,9 +54,9 @@ Managers and admins can enter a raw result in the app for one employee, KPI, and
 
 When a result is confirmed:
 1. The score is stored for that employee, KPI, and ended cycle.
-2. **New score:** snapshot `targetAtTime`, `thresholdAtTime`, `directionAtTime`, `departmentId` from the KPI as it is now; compute `achievementPct` and `status` (§2).
+2. **New score:** snapshot `targetAtTime` from the person's active personal target, and `thresholdAtTime`, `directionAtTime`, `departmentId` from the KPI as it is now; compute `achievementPct` and `status` (§2). Result entry needs an active personal assignment.
 3. **Existing score, value unchanged:** do nothing.
-4. **Existing score, value changed:** keep the stored snapshot, recompute `achievementPct` and `status` with it, write `AuditLog` `SCORE_CORRECTED` (before/after).
+4. **Existing score, value changed:** a reason is required. Keep the stored snapshot, recompute `achievementPct` and `status` with it, write `AuditLog` `SCORE_CORRECTED` (before/after and reason).
 5. Run **auto-assignment** (§5) and **impact update** (§9) for this user + KPI.
 6. Notify the employee that the result was recorded or corrected.
 
@@ -69,36 +71,26 @@ function runAutoAssign(score, tx):
   kpi = score.kpi
   user = score.user
   if kpi.status != ACTIVE or user.status != ACTIVE: return
-  if exclusion(kpi, user): return
-  if score.status != CRITICAL: return
+  if no active personal assignment: return
+  if score.achievementPct >= 100: return   // met, including equal to target
 
-  // consecutive-cycle check (rule: N cycles)
-  N = kpi.ruleConsecutiveCycles
-  recent = last N scores for (kpi, user) ordered by cycleStart desc, ending at THIS cycle
-  consecutive = recent has N rows AND every row has achievementPct < its own thresholdAtTime
-                AND the cycles are contiguous (no skipped cycle keys)
-  if not consecutive: return
-
-  for each course in kpi.mappedCourses where course.status == PUBLISHED:
-      if active assignment exists for (user, course): skip          // FR-18
-      create Assignment {
-        source: KPI_AUTO, triggeringKpiId: kpi.id, triggeringScoreId: score.id,
-        deadline: now + kpi.ruleDeadlineDays (end of that day, tz),
-        mandatory: kpi.ruleMandatory, assignedById: null
-      }
-      // idempotent thanks to unique(triggeringScoreId, courseId) + partial unique index
-  notify user (ASSIGNMENT_CREATED, one notification summarising N courses)
-  notify manager (in-app summary: "3 trainings auto-assigned to X for KPI Y")
+  // consecutiveCycles stays on the KPI and no longer gates assignment
+  pick one course:
+    linked published courses ordered by courseCode, then title
+    else published library match (see below)
+    else assign nothing and notify manager and admins in-app (KPI_NO_COURSE_FOUND)
+  skip a course the person already has (any assignment that is not REMOVED or CANCELLED, including COMPLETED)
+  at most one KPI_AUTO course per KPI per person per month (triggeringScore.cycleKey)
 ```
 
 Rules:
-- **Evaluate the latest score:** after any score is created or changed, evaluate the trigger for the employee's **latest** cycle for that KPI (not necessarily the score that changed). A late-arriving earlier result can therefore complete a "N consecutive cycles" streak (edge case EC-A09).
-- **Staleness guard:** auto-assign only if that latest cycle ended within the last 2 cycles (`staleCycles = 2`). Older or bulk-loaded history never creates assignments; the run summary reports `STALE_CYCLE`. This keeps the first sync, which loads history, from flooding employees (EC-A08).
-- **All mapped trainings are assigned, with no cap** (PRD decision). Overload is surfaced by the warning (below).
-- **Re-saving/editing a score** never creates duplicates (active-assignment check + unique constraint).
-- **Score improves after edit:** existing auto-assigned trainings are **not** auto-removed. Manager decides.
+- **Confirm:** evaluate the latest cycle, and only if it ended within the last 2 cycles.
+- **Correction:** re-check the edited cycle, even if it is older than 2 cycles.
+- **One course** per miss. Overload still warns above `overloadWarnAt` and does not block.
+- **Library match:** published courses only. Score = count of shared normalised words between KPI name+description and the course title, tags, and category. Stop words are dropped. Highest score wins; ties break by `courseCode`. Score 0 means no match.
+- **Score improves after edit:** if the person now meets the target, remove the KPI_AUTO course for that month only when it is still `ASSIGNED` and `startedAt` is empty. Audit `ASSIGNMENT_REMOVED` with reason `KPI target met after score correction`. If they now miss and have no course for that month, assign one. Never change or remove a course that has started or finished.
 - Admins link and unlink courses on the KPI page.
-- If a course was completed earlier and the KPI turns critical again, a **new** assignment is created (no active one exists; no cooldown period). The manager's assignment view shows "Previously completed on <date>" for that course.
+- A course the person already has is not assigned again. Already has means any assignment that is not Cancelled or Removed, including Completed.
 - **Overload warning (FR-20a):** `activeCount(user) > overloadWarnAt` (default 5) → manager dashboard shows a warning badge on that employee and in the action list. Computed on read, no stored flag.
 
 ### Manager edits (FR-19)
@@ -215,6 +207,7 @@ Admins can create and edit users and departments in the app. Sheet sync no longe
 | SUBMISSION_PENDING_REVIEW | manager | in-app + email | submission made |
 | TRAINING_FAILED | manager | in-app + email | attempts exhausted |
 | KPI_SCORE_RECORDED | employee | in-app (+email if opted in) | a result is confirmed or corrected |
+| KPI_NO_COURSE_FOUND | manager and admins | in-app | a miss found no course to assign |
 | SYNC_FAILED | admins | in-app + email | historical type. New syncs are not run |
 | WELCOME | new user | email | admin presses "Send welcome emails" (held by default, throttled) |
 | ROLE_CHANGED_ALERT | all admins | in-app + email | an admin changes anyone's role |
@@ -251,9 +244,10 @@ Default period filter: last 90 days; presets 30/90/365 and custom range. All das
 | View another user's data | ✘ | team only | ✔ |
 | View KPI definitions | own department | own department | all |
 | Create/edit users and departments | ✘ | ✘ | ✔ |
-| Create/edit KPIs and exclusions | ✘ | own department | ✔ |
+| Create/edit KPIs | ✘ | own department | ✔ |
+| Assign personal KPIs and edit personal targets | ✘ | own team, not self | ✔ |
 | Create/edit courses | ✘ | ✔ | ✔ |
-| Enter and correct KPI results | ✘ | own team | ✔ |
+| Enter and correct KPI results | ✘ | own team, not self | ✔ |
 | Change departments, users, KPIs, courses, or results in the sheet | ✘ | ✘ | ✘ |
 | Browse library, self-enroll, take assessments | ✔ | ✔ | ✔ |
 | Edit/remove assignments, reset attempts, add manual assignment | ✘ | own department | ✔ |
@@ -268,7 +262,7 @@ Implement every row as a unit-tested policy function. Route access is never deci
 
 ## 13. Audit log events
 
-`RESULT_DRAFT_SAVED`, `SCORE_RECORDED`, `SCORE_CORRECTED`, `KPI_CREATED`, `KPI_UPDATED`, `KPI_ARCHIVED`, `KPI_RESTORED`, `KPI_COURSE_LINKED`, `KPI_COURSE_UNLINKED`, `KPI_EXCLUSION_ADDED`, `KPI_EXCLUSION_REMOVED`, `COURSE_CREATED`, `COURSE_UPDATED`, `COURSE_PUBLISHED`, `COURSE_ARCHIVED`, `COURSE_RESTORED`, `COURSE_CONTENT_ADDED`, `COURSE_CONTENT_UPDATED`, `COURSE_CONTENT_ARCHIVED`, `COURSE_ASSESSMENT_UPDATED`, `COURSE_QUESTION_ADDED`, `COURSE_QUESTION_UPDATED`, `COURSE_QUESTION_ARCHIVED`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_BULK_CREATED`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`. Earlier sync events stay in the log as history: `SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `COURSE_PUBLISHED_BY_SYNC`, `SYNC_RUN`, `SYNC_FORCED`. In-app department, user, KPI, course, and result writes store the human actor as `actorId`. Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
+`RESULT_DRAFT_SAVED`, `SCORE_RECORDED`, `SCORE_CORRECTED`, `KPI_CREATED`, `KPI_UPDATED`, `KPI_ARCHIVED`, `KPI_RESTORED`, `KPI_COURSE_LINKED`, `KPI_COURSE_UNLINKED`, `KPI_EXCLUSION_ADDED`, `KPI_EXCLUSION_REMOVED`, `KPI_PERSON_ASSIGNED`, `KPI_PERSON_REASSIGNED`, `KPI_PERSON_TARGET_UPDATED`, `KPI_PERSON_ENDED`, `COURSE_CREATED`, `COURSE_UPDATED`, `COURSE_PUBLISHED`, `COURSE_ARCHIVED`, `COURSE_RESTORED`, `COURSE_CONTENT_ADDED`, `COURSE_CONTENT_UPDATED`, `COURSE_CONTENT_ARCHIVED`, `COURSE_ASSESSMENT_UPDATED`, `COURSE_QUESTION_ADDED`, `COURSE_QUESTION_UPDATED`, `COURSE_QUESTION_ARCHIVED`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_BULK_CREATED`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`. Earlier sync events stay in the log as history: `SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `COURSE_PUBLISHED_BY_SYNC`, `SYNC_RUN`, `SYNC_FORCED`. In-app department, user, KPI, course, and result writes store the human actor as `actorId`. Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
 
 ## 14. Sheet sync
 
