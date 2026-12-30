@@ -24,7 +24,7 @@ export function assertResultInScope(
   if (actor.role === "ADMIN") {
     return;
   }
-  if (employee.managerId !== actor.id) {
+  if (employee.id === actor.id || employee.managerId !== actor.id) {
     throw new AppError("FORBIDDEN", "You can enter results only for your own team");
   }
   if (actor.departmentId && actor.departmentId !== departmentId) {

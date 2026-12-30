@@ -67,19 +67,19 @@ export async function getResultGrid(actor: Actor, input: { departmentId?: string
   ]);
   const userIds = people.map((person) => person.id);
   const kpiIds = kpis.map((kpi) => kpi.id);
-  const [scores, drafts, exclusions] = await Promise.all([
+  const [scores, drafts, assignments] = await Promise.all([
     prisma.kpiScore.findMany({
       where: { cycleKey, userId: { in: userIds }, kpiId: { in: kpiIds } },
     }),
     prisma.kpiResultDraft.findMany({
       where: { cycleKey, userId: { in: userIds }, kpiId: { in: kpiIds } },
     }),
-    prisma.kpiExclusion.findMany({
-      where: { kpiId: { in: kpiIds }, userId: { in: userIds } },
-      select: { kpiId: true, userId: true },
+    prisma.kpiAssignment.findMany({
+      where: { kpiId: { in: kpiIds }, userId: { in: userIds }, status: "ACTIVE" },
+      select: { kpiId: true, userId: true, personalTarget: true },
     }),
   ]);
-  const excluded = new Set(exclusions.map((row) => `${row.kpiId}:${row.userId}`));
+  const assigned = new Map(assignments.map((row) => [`${row.kpiId}:${row.userId}`, Number(row.personalTarget)]));
   return {
     departmentId,
     cycleKey,
@@ -91,7 +91,7 @@ export async function getResultGrid(actor: Actor, input: { departmentId?: string
         const draft = drafts.find((row) => row.userId === person.id && row.kpiId === kpi.id);
         return {
           kpiId: kpi.id,
-          excluded: excluded.has(`${kpi.id}:${person.id}`),
+          excluded: !assigned.has(`${kpi.id}:${person.id}`),
           confirmed: score
             ? {
                 id: score.id,
@@ -168,6 +168,9 @@ export async function confirmResult(actor: Actor, input: ResultEntryInput) {
         },
       },
     });
+    if (existing && Number(existing.value) !== prepared.value && !prepared.reason) {
+      throw new AppError("VALIDATION_ERROR", "Enter a reason to correct a confirmed score");
+    }
     if (existing && Number(existing.value) === prepared.value) {
       return {
         saved: existing,
@@ -177,7 +180,7 @@ export async function confirmResult(actor: Actor, input: ResultEntryInput) {
         unchanged: true,
       };
     }
-    const targetAtTime = existing ? Number(existing.targetAtTime) : Number(prepared.kpi.target);
+    const targetAtTime = existing ? Number(existing.targetAtTime) : prepared.personalTarget;
     const thresholdAtTime = existing ? existing.thresholdAtTime : prepared.kpi.thresholdPct;
     const directionAtTime = existing ? existing.directionAtTime : prepared.kpi.direction;
     const scored = scoreResult({
@@ -231,6 +234,7 @@ export async function confirmResult(actor: Actor, input: ResultEntryInput) {
       action: existing ? "SCORE_CORRECTED" : "SCORE_RECORDED",
       entityType: "KpiScore",
       entityId: saved.id,
+      reason: existing ? prepared.reason : null,
       before: existing ? { value: Number(existing.value), status: existing.status } : null,
       after: {
         value: prepared.value,
@@ -240,7 +244,7 @@ export async function confirmResult(actor: Actor, input: ResultEntryInput) {
         thresholdAtTime,
       },
     });
-    const assigned = await runAutoAssign(tx, saved.id, { now });
+    const assigned = await runAutoAssign(tx, saved.id, { now, recheckEditedCycle: Boolean(existing) });
     await recomputeImpact(tx, saved.userId, saved.kpiId);
     const noticeId = await notify(
       {
@@ -320,11 +324,14 @@ async function prepareEntry(actor: Actor, input: ResultEntryInput, now: Date) {
       throw new AppError("BUSINESS_RULE", "This employee is not in the KPI department");
     }
   }
-  const exclusion = await prisma.kpiExclusion.findUnique({
+  if (actor.role === "MANAGER" && employee.id === actor.id) {
+    throw new AppError("FORBIDDEN", "You can enter results only for your own team");
+  }
+  const assignment = await prisma.kpiAssignment.findUnique({
     where: { kpiId_userId: { kpiId: kpi.id, userId: employee.id } },
   });
-  if (exclusion) {
-    throw new AppError("BUSINESS_RULE", "This employee is excluded from the KPI");
+  if (!assignment || assignment.status !== "ACTIVE") {
+    throw new AppError("BUSINESS_RULE", "This employee does not have this KPI");
   }
   const cycleKey = assertEndedCycle(input.cycleKey, kpi.frequency, now, timeZone);
   const existingScore = await prisma.kpiScore.findUnique({
@@ -339,6 +346,8 @@ async function prepareEntry(actor: Actor, input: ResultEntryInput, now: Date) {
     note: blankToNull(input.note),
     existingScore,
     bounds: getCycleBounds(cycleKey, timeZone),
+    personalTarget: Number(assignment.personalTarget),
+    reason: blankToNull(input.reason),
   };
 }
 

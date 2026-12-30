@@ -13,7 +13,7 @@ export function Card({
   children: ReactNode;
   className?: string;
 }) {
-  return <article className={`${uiTokens.card} space-y-2 ${className}`.trim()}>{children}</article>;
+  return <article className={`${uiTokens.card} min-w-0 space-y-2 ${className}`.trim()}>{children}</article>;
 }
 
 export function CardTitle({ children }: { children: ReactNode }) {

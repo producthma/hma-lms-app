@@ -30,12 +30,11 @@ export async function employeeDashboard(actor: Actor, userId = actor.id, now = n
     throw new AppError("FORBIDDEN", "You cannot view this dashboard");
   }
   const [kpis, scores, assignments, impacts] = await Promise.all([
-    target.departmentId
-      ? prisma.kpi.findMany({
-          where: { departmentId: target.departmentId, status: "ACTIVE", exclusions: { none: { userId: target.id } } },
-          orderBy: { name: "asc" },
-        })
-      : Promise.resolve([]),
+    prisma.kpiAssignment.findMany({
+      where: { userId: target.id, status: "ACTIVE", kpi: { status: "ACTIVE" } },
+      include: { kpi: true },
+      orderBy: { kpi: { name: "asc" } },
+    }),
     prisma.kpiScore.findMany({
       where: { userId: target.id },
       orderBy: { cycleStart: "asc" },
@@ -62,19 +61,20 @@ export async function employeeDashboard(actor: Actor, userId = actor.id, now = n
     _count: { _all: true },
   });
   const mapped = await prisma.kpiCourseMapping.findMany({
-    where: { kpiId: { in: kpis.map((kpi) => kpi.id) }, course: { status: "PUBLISHED" } },
+    where: { kpiId: { in: kpis.map((row) => row.kpi.id) }, course: { status: "PUBLISHED" } },
     include: { course: { select: { id: true, title: true, category: true } } },
   });
   const week = new Date(now.getTime() + 7 * 86_400_000);
   return {
     user: { id: target.id, name: target.name, department: target.department?.name ?? null },
-    kpis: kpis.map((kpi) => {
+    kpis: kpis.map((row) => {
+      const kpi = row.kpi;
       const history = scores.filter((score) => score.kpiId === kpi.id);
       const latest = history[history.length - 1];
       return {
         id: kpi.id,
         name: kpi.name,
-        target: Number(kpi.target),
+        target: Number(row.personalTarget),
         unit: kpi.unit,
         latestValue: latest ? Number(latest.value) : null,
         achievementPct: latest ? Number(latest.achievementPct) : null,
@@ -144,8 +144,12 @@ export async function managerDashboard(actor: Actor, filters: DashboardFilters, 
   });
   const userIds = users.map((user) => user.id);
   const departmentIds = [...new Set(users.map((user) => user.departmentId).filter((id): id is string => Boolean(id)))];
-  const [kpis, scores, assignments, attempts, impacts, warnAt] = await Promise.all([
+  const [kpis, personKpis, scores, assignments, attempts, impacts, warnAt] = await Promise.all([
     prisma.kpi.findMany({ where: { departmentId: { in: departmentIds }, status: "ACTIVE" }, orderBy: { name: "asc" } }),
+    prisma.kpiAssignment.findMany({
+      where: { userId: { in: userIds }, status: "ACTIVE", kpi: { status: "ACTIVE" } },
+      select: { userId: true, kpiId: true },
+    }),
     prisma.kpiScore.findMany({
       where: { userId: { in: userIds } },
       orderBy: { cycleStart: "desc" },
@@ -200,14 +204,20 @@ export async function managerDashboard(actor: Actor, filters: DashboardFilters, 
       reviews: assignments.filter((row) => row.status === "PENDING_REVIEW").map(actionRow),
       failed: assignments.filter((row) => row.status === "FAILED").map(actionRow),
       criticalNoTraining: users.flatMap((user) =>
-        kpis.flatMap((kpi) => {
-          const score = latest.find((item) => item.userId === user.id && item.kpiId === kpi.id);
-          const mapped = mappings.find((item) => item.kpiId === kpi.id)?._count._all ?? 0;
-          const since = assignments.some((row) => row.userId === user.id && row.triggeringKpiId === kpi.id && row.createdAt >= (score?.cycleStart ?? now) && row.status !== "REMOVED" && row.status !== "CANCELLED");
-          return needsTraining({ latestStatus: score?.status ?? null, mappedCourseCount: mapped, hasAssignmentSinceCycle: since })
-            ? [{ userId: user.id, name: user.name, kpi: kpi.name }]
-            : [];
-        }),
+        personKpis
+          .filter((row) => row.userId === user.id)
+          .flatMap((row) => {
+            const kpi = kpis.find((item) => item.id === row.kpiId);
+            if (!kpi) {
+              return [];
+            }
+            const score = latest.find((item) => item.userId === user.id && item.kpiId === kpi.id);
+            const mapped = mappings.find((item) => item.kpiId === kpi.id)?._count._all ?? 0;
+            const since = assignments.some((item) => item.userId === user.id && item.triggeringKpiId === kpi.id && item.createdAt >= (score?.cycleStart ?? now) && item.status !== "REMOVED" && item.status !== "CANCELLED");
+            return needsTraining({ latestStatus: score?.status ?? null, mappedCourseCount: mapped, hasAssignmentSinceCycle: since })
+              ? [{ userId: user.id, name: user.name, kpi: kpi.name }]
+              : [];
+          }),
       ),
       overload: users.filter((user) => (activeCounts.get(user.id) ?? 0) > warnAt).map((user) => ({ userId: user.id, name: user.name, activeCount: activeCounts.get(user.id) ?? 0 })),
     },

@@ -47,7 +47,7 @@ Sheet sync is removed. The rows below are historical. Current behaviour is in `S
 | EC-U05 | Employee row has unknown department or manager | `UNKNOWN_DEPARTMENT` / `UNKNOWN_MANAGER`; row skipped | Covered |
 | EC-U06 | Manager set INACTIVE while employees still report to them | `MANAGER_HAS_REPORTS`; no change until reports are reassigned | Covered (BUSINESS_RULES §8) |
 | EC-U07 | Department head set INACTIVE with no replacement | `DEPARTMENT_NEEDS_HEAD` | Covered |
-| EC-U08 | Employee transferred to another department | Old scores keep the old department; new department's KPIs apply to later results | Covered |
+| EC-U08 | Employee transferred to another department | Old scores keep the old department. New department KPIs are assigned explicitly; a transfer does not create them | Covered |
 | EC-U09 | Results arrive late for a KPI of the department the employee **used to** be in | The `Actuals` row can carry the optional `department` column; the score is stored under that department. Without it, the employee's current department is used | Covered (SHEET_SYNC §3) |
 | EC-U10 | Employee reactivated | ACTIVE again; old assignments are **not** restored; KPIs resume | Covered |
 | EC-U11 | Results exist for an INACTIVE employee | Stored for history; **never trigger assignments or notifications** | Default |
@@ -88,17 +88,17 @@ Sheet sync is removed. The rows below are historical. Current behaviour is in `S
 
 | ID | Situation | Expected behaviour | Status |
 |---|---|---|---|
-| EC-A01 | Critical result, several mapped courses | All PUBLISHED mapped courses assigned, no cap | Covered |
-| EC-A02 | A mapped course is DRAFT/ARCHIVED | Skipped; reported in the run summary | Covered |
-| EC-A03 | Employee already has that course active | Skipped; no duplicate (also enforced in the database) | Covered |
+| EC-A01 | Missed personal target, several mapped courses | One PUBLISHED mapped course, ordered by courseCode then title | Covered |
+| EC-A02 | A mapped course is DRAFT/ARCHIVED | Skipped; the next linked course or library match is used | Covered |
+| EC-A03 | Employee already has that course, including Completed | Skipped; no duplicate (also enforced in the database) | Covered |
 | EC-A04 | Same course mapped to two KPIs that are both Critical | One assignment; the first processed KPI is recorded as the trigger; the other is skipped as "already active" | Default |
 | EC-A05 | Sync re-run with unchanged data | Nothing new created | Covered |
 | EC-A06 | Manager removes an auto-assignment, then the same score is re-synced | **Not recreated** (one auto-assignment per score + course); a *new* Critical cycle creates a new one | Default |
-| EC-A07 | Result later corrected to On track after an assignment was created | Existing assignments stay; manager decides | Covered |
+| EC-A07 | Result later corrected to met after an assignment was created | Unstarted KPI_AUTO course for that month is removed; started or finished stays | Covered |
 | EC-A08 | History is loaded in bulk (first sync, or old cycles backfilled) | Only the **latest** cycle for each employee + KPI is evaluated, and only if that cycle is recent (within 2 cycles). Older history never creates assignments | Default (approved) |
 | EC-A09 | A late result for an earlier cycle arrives after a later one (so a "2 in a row" streak becomes complete) | The employee's **latest** score for that KPI is re-evaluated after any change, so the streak is recognised | Default (approved) |
 | EC-A10 | `consecutiveCycles = 2` but a cycle in between has no result | Streak broken (cycles must be contiguous) | Covered |
-| EC-A11 | Employee completed the same course recently and goes Critical again | A new assignment is created (no cooldown); the manager's view shows "Previously completed on <date>" | Covered |
+| EC-A11 | Employee completed the same course recently and misses again | The completed course is not assigned again; the next linked or library course may be | Covered |
 | EC-A12 | Employee ends up with more than 5 active trainings | Manager sees an overload warning; nothing is blocked | Covered |
 | EC-A13 | Course-to-KPI links change after assignments were made | Existing assignments are unaffected; links apply to future triggers | Default |
 | EC-A14 | Deadline lands on a weekend/holiday | Deadline is end of that day in the configured timezone; no holiday calendar in v1 | Default |

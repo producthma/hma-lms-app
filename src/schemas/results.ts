@@ -6,6 +6,7 @@ export const resultEntrySchema = z.object({
   cycleKey: z.string().trim().min(1),
   value: z.number(),
   note: z.string().trim().max(500).nullable().optional(),
+  reason: z.string().trim().max(500).nullable().optional(),
 });
 
 export const resultGridSchema = z.object({

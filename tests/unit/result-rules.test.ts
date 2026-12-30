@@ -26,6 +26,9 @@ describe("result entry rules", () => {
       assertResultInScope(manager, { id: "e2", managerId: "m2", departmentId: "sales" }, "sales"),
     ).toThrow(/own team/);
     expect(() =>
+      assertResultInScope(manager, { id: "m1", managerId: null, departmentId: "sales" }, "sales"),
+    ).toThrow(/own team/);
+    expect(() =>
       assertResultInScope(admin, { id: "e2", managerId: "m2", departmentId: "engineering" }, "engineering"),
     ).not.toThrow();
   });

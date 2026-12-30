@@ -39,7 +39,7 @@ export default async function KpiDetailPage({
       <BackLink href="/kpis">Back to KPIs</BackLink>
       <PageHeader
         title={kpi.name}
-        description={`Target ${kpi.target} ${kpi.unit}. Threshold ${kpi.thresholdPct}%. Read-only.`}
+        description={`Personal target ${kpi.personalTarget ?? kpi.target} ${kpi.unit}. Threshold ${kpi.thresholdPct}% is for display. Read-only.`}
         actions={<StatusBadge status={latest?.status ?? null} />}
       />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -78,10 +78,11 @@ export default async function KpiDetailPage({
           emptyTitle="No results yet"
           emptyDescription="Scores for this KPI appear here after they are recorded."
           columns={[
-            { key: "cycle", header: "Cycle", cell: (row) => row.cycleKey },
-            { key: "value", header: "Value", cell: (row) => row.value },
-            { key: "target", header: "Target at time", cell: (row) => row.target },
+            { key: "cycle", header: kpi.frequency === "QUARTERLY" ? "Quarter" : "Month", cell: (row) => row.cycleKey },
+            { key: "value", header: "Actual", cell: (row) => row.value },
+            { key: "target", header: "Personal target", cell: (row) => row.target },
             { key: "achievement", header: "Achievement", cell: (row) => `${row.achievementPct}%` },
+            { key: "met", header: "Met", cell: (row) => (row.achievementPct >= 100 ? "Met" : "Not met") },
             { key: "status", header: "Status", cell: (row) => <StatusBadge status={row.status} /> },
           ]}
         />

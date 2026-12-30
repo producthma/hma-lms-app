@@ -9,6 +9,7 @@ export type NoticeType =
   | "SUBMISSION_PENDING_REVIEW"
   | "TRAINING_FAILED"
   | "KPI_SCORE_RECORDED"
+  | "KPI_NO_COURSE_FOUND"
   | "SYNC_FAILED"
   | "ROLE_CHANGED_ALERT"
   | "WELCOME"
@@ -27,7 +28,7 @@ export function shouldEmail(input: {
   emailNotifications: boolean;
   mandatory?: boolean;
 }): boolean {
-  if (input.type === "ASSIGNMENT_REMOVED" || input.type === "GENERIC") {
+  if (input.type === "ASSIGNMENT_REMOVED" || input.type === "GENERIC" || input.type === "KPI_NO_COURSE_FOUND") {
     return false;
   }
   if (input.type === "ASSIGNMENT_CREATED" && input.mandatory === false) {

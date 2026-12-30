@@ -44,14 +44,13 @@ Every row in `docs/edge-cases.md` with status **Covered** or **Default** must ha
 - Score list routes stay read-only. Result writes stay on the results routes.
 
 ### Auto-assignment (most important)
-- A confirmed CRITICAL result + 3 mapped published courses → 3 assignments, deadline = now + ruleDeadlineDays.
-- Draft/archived course skipped.
-- Existing active assignment for a course → skipped, no duplicate (also at DB level with concurrent saves).
-- Re-running auto-assign → no duplicates; changing a result to AT_RISK → existing assignments untouched.
-- N = 2: first critical cycle no trigger; second consecutive triggers; a skipped cycle breaks the streak.
-- Excluded employee, inactive employee, archived KPI → no trigger.
-- Previously completed course + new critical → new assignment created.
-- No cap: 8 mapped courses → 8 assignments; overload flag true at > 5 active.
+- A confirmed miss (achievement < 100) assigns one course: linked published courses first, ordered by courseCode then title; otherwise a library match; otherwise none, with an in-app notice to the manager and admins.
+- Draft/archived course skipped. A course the person already has, including Completed, is skipped.
+- One KPI_AUTO course per KPI per person per month. Overload flag true at > 5 active; assignment is not blocked.
+- consecutiveCycles no longer gates assignment. Confirm still skips a cycle older than 2 cycles. A correction re-checks the edited cycle.
+- No personal assignment, inactive employee, archived KPI → no trigger.
+- A correction that meets the target removes an unstarted auto course for that month. A started or finished course stays.
+- Backfill creates assignments from department KPIs minus exclusions, with personal target equal to the KPI target. Changing a personal target does not rewrite old scores.
 
 ### Assessments
 - Assessment locked until all content viewed.
@@ -88,7 +87,7 @@ Every row in `docs/edge-cases.md` with status **Covered** or **Default** must ha
 - Time limit runs out while the person is away: the attempt is auto-submitted with saved answers and graded (EC-AS06).
 - An admin email change with a matching `employeeCode` updates the email in place, audits it and alerts admins (EC-U03).
 - Two courses completed for one KPI in the same cycle window: impact views show the overlap note and count (EC-I05).
-- Same course completed earlier and KPI critical again: new assignment created and the manager sees "Previously completed on" (EC-A11).
+- Same course already held, including Completed: auto-assign skips it and picks another course or reports that none was found.
 
 ### E2E (Playwright)
 1. Admin creates a department, manager, and employee, then presses Send welcome emails; employee sets password from the welcome link.

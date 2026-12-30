@@ -239,6 +239,18 @@ export function plannedExclusions(): { kpiName: string; person: ProductPersonKey
   return rows;
 }
 
+export function plannedAssignments(): { kpiName: string; person: ProductPersonKey; personalTarget: number }[] {
+  const rows: { kpiName: string; person: ProductPersonKey; personalTarget: number }[] = [];
+  for (const kpi of PRODUCT_KPIS) {
+    for (const person of PRODUCT_PEOPLE) {
+      if (kpiAppliesTo(kpi, person.key)) {
+        rows.push({ kpiName: kpi.name, person: person.key, personalTarget: kpi.target });
+      }
+    }
+  }
+  return rows;
+}
+
 export type ScriptArgs = {
   apply: boolean;
   actorEmail: string | null;

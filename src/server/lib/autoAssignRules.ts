@@ -1,4 +1,6 @@
-import { previousCycleKey, currentCycleKey, type KpiFrequency } from "@/server/lib/cycles";
+import { currentCycleKey, previousCycleKey, type KpiFrequency } from "@/server/lib/cycles";
+import { orderLinkedCourses, pickLibraryMatch, type MatchableCourse } from "@/server/lib/courseMatch";
+import { missedPersonalTarget } from "@/server/lib/personKpiRules";
 
 export type ScoreSnap = {
   id: string;
@@ -10,87 +12,101 @@ export type ScoreSnap = {
 
 export type AutoAssignSkip = {
   courseId: string | null;
-  reason: "INACTIVE" | "ARCHIVED_KPI" | "EXCLUDED" | "NOT_CRITICAL" | "NO_STREAK" | "STALE_CYCLE" | "NOT_PUBLISHED" | "ALREADY_ACTIVE" | "ALREADY_ASSIGNED_FOR_SCORE";
+  reason:
+    | "INACTIVE"
+    | "ARCHIVED_KPI"
+    | "NOT_ASSIGNED"
+    | "NOT_MISSED"
+    | "STALE_CYCLE"
+    | "ALREADY_ASSIGNED_FOR_KPI_MONTH"
+    | "NO_COURSE"
+    | "NOT_PUBLISHED"
+    | "ALREADY_HAS";
+};
+
+export type LinkedCourse = {
+  id: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  courseCode: string;
+  title: string;
 };
 
 export type AutoAssignPlan = {
   assignCourseIds: string[];
   skipped: AutoAssignSkip[];
+  noCourse: boolean;
 };
 
 export function planAutoAssign(input: {
   kpiStatus: "ACTIVE" | "ARCHIVED";
   userStatus: "ACTIVE" | "INACTIVE";
-  excluded: boolean;
+  assigned: boolean;
   frequency: KpiFrequency;
-  consecutiveCycles: number;
-  latest: ScoreSnap | null;
-  recent: ScoreSnap[];
-  courses: { id: string; status: "DRAFT" | "PUBLISHED" | "ARCHIVED" }[];
-  activeCourseIds: string[];
-  assignedForScoreCourseIds: string[];
+  score: ScoreSnap | null;
+  linkedCourses: LinkedCourse[];
+  libraryCourses: MatchableCourse[];
+  heldCourseIds: string[];
+  alreadyAutoForScore: boolean;
+  kpiName: string;
+  kpiDescription: string | null;
   now: Date;
+  applyStaleness: boolean;
   staleCycles?: number;
 }): AutoAssignPlan {
-  if (!input.latest) {
-    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "NOT_CRITICAL" }] };
+  if (!input.score) {
+    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "NOT_MISSED" }], noCourse: false };
   }
   if (input.userStatus !== "ACTIVE") {
-    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "INACTIVE" }] };
+    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "INACTIVE" }], noCourse: false };
   }
   if (input.kpiStatus !== "ACTIVE") {
-    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "ARCHIVED_KPI" }] };
+    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "ARCHIVED_KPI" }], noCourse: false };
   }
-  if (input.excluded) {
-    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "EXCLUDED" }] };
+  if (!input.assigned) {
+    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "NOT_ASSIGNED" }], noCourse: false };
   }
-  if (input.latest.status !== "CRITICAL") {
-    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "NOT_CRITICAL" }] };
+  if (!missedPersonalTarget(input.score.achievementPct)) {
+    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "NOT_MISSED" }], noCourse: false };
   }
-  if (cycleDistance(input.latest.cycleKey, currentCycleKey(input.frequency, input.now)) > (input.staleCycles ?? 2)) {
-    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "STALE_CYCLE" }] };
+  if (
+    input.applyStaleness &&
+    cycleDistance(input.score.cycleKey, currentCycleKey(input.frequency, input.now)) > (input.staleCycles ?? 2)
+  ) {
+    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "STALE_CYCLE" }], noCourse: false };
   }
-  if (!hasStreak(input.recent, input.latest.cycleKey, input.consecutiveCycles)) {
-    return { assignCourseIds: [], skipped: [{ courseId: null, reason: "NO_STREAK" }] };
+  if (input.alreadyAutoForScore) {
+    return {
+      assignCourseIds: [],
+      skipped: [{ courseId: null, reason: "ALREADY_ASSIGNED_FOR_KPI_MONTH" }],
+      noCourse: false,
+    };
   }
-  const assignCourseIds: string[] = [];
+
   const skipped: AutoAssignSkip[] = [];
-  for (const course of input.courses) {
+  for (const course of orderLinkedCourses(input.linkedCourses)) {
     if (course.status !== "PUBLISHED") {
       skipped.push({ courseId: course.id, reason: "NOT_PUBLISHED" });
       continue;
     }
-    if (input.activeCourseIds.includes(course.id)) {
-      skipped.push({ courseId: course.id, reason: "ALREADY_ACTIVE" });
+    if (input.heldCourseIds.includes(course.id)) {
+      skipped.push({ courseId: course.id, reason: "ALREADY_HAS" });
       continue;
     }
-    if (input.assignedForScoreCourseIds.includes(course.id)) {
-      skipped.push({ courseId: course.id, reason: "ALREADY_ASSIGNED_FOR_SCORE" });
-      continue;
-    }
-    assignCourseIds.push(course.id);
+    return { assignCourseIds: [course.id], skipped, noCourse: false };
   }
-  return { assignCourseIds, skipped };
+
+  const match = pickLibraryMatch(input.kpiName, input.kpiDescription, input.libraryCourses, input.heldCourseIds);
+  if (match) {
+    return { assignCourseIds: [match.id], skipped, noCourse: false };
+  }
+  return { assignCourseIds: [], skipped: [...skipped, { courseId: null, reason: "NO_COURSE" }], noCourse: true };
 }
 
 export function overloaded(activeCount: number, warnAt: number): boolean {
   return activeCount > warnAt;
 }
 
-function hasStreak(recent: ScoreSnap[], latestKey: string, needed: number): boolean {
-  if (recent.length < needed) {
-    return false;
-  }
-  let expected = latestKey;
-  for (let index = 0; index < needed; index += 1) {
-    const score = recent[index];
-    if (!score || score.cycleKey !== expected || score.achievementPct >= score.thresholdAtTime) {
-      return false;
-    }
-    expected = previousCycleKey(expected);
-  }
-  return true;
-}
+export const RECHECK_REMOVE_REASON = "KPI target met after score correction";
 
 function cycleDistance(scoreCycle: string, current: string): number {
   let key = current;

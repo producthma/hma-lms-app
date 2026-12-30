@@ -66,10 +66,10 @@ export async function kpiTeamResults(actor: Actor, kpiId: string) {
       select: { id: true, name: true, email: true },
       orderBy: { name: "asc" },
     }),
-    prisma.kpiExclusion.findMany({ where: { kpiId }, select: { userId: true } }),
+    prisma.kpiAssignment.findMany({ where: { kpiId, status: "ACTIVE" }, select: { userId: true } }),
   ]);
-  const hidden = new Set(excluded.map((row) => row.userId));
-  const visible = users.filter((user) => !hidden.has(user.id));
+  const assigned = new Set(excluded.map((row) => row.userId));
+  const visible = users.filter((user) => assigned.has(user.id));
   const scores = await prisma.kpiScore.findMany({
     where: { kpiId, userId: { in: visible.map((user) => user.id) } },
     orderBy: { cycleStart: "desc" },
