@@ -22,6 +22,7 @@ import {
   assertUniqueKpiName,
   kpiDepartmentForCreate,
 } from "@/server/lib/kpiRules";
+import { canEditPersonKpis } from "@/server/lib/personKpiRules";
 import { writeAudit } from "@/server/services/audit.service";
 
 export async function listMyKpis(actor: Actor) {
@@ -94,6 +95,15 @@ export async function getKpi(actor: Actor, id: string) {
       department: { select: { id: true, name: true } },
       courses: { include: { course: { select: { id: true, title: true, courseCode: true, status: true } } } },
       exclusions: { select: { userId: true, reason: true } },
+      personAssignments: {
+        where: { status: "ACTIVE" },
+        include: {
+          user: {
+            select: { id: true, name: true, managerId: true, role: true, departmentId: true, status: true },
+          },
+        },
+        orderBy: { user: { name: "asc" } },
+      },
       _count: { select: { scores: true } },
     },
   });
@@ -139,6 +149,16 @@ export async function getKpi(actor: Actor, id: string) {
       ...user,
       reason: kpi.exclusions.find((exclusion) => exclusion.userId === user.id)?.reason ?? null,
     })),
+    assignments:
+      actor.role === "EMPLOYEE"
+        ? []
+        : kpi.personAssignments.map((row) => ({
+            id: row.id,
+            userId: row.user.id,
+            name: row.user.name,
+            personalTarget: Number(row.personalTarget),
+            canEdit: row.user.status === "ACTIVE" && canEditPersonKpis(actor, row.user),
+          })),
   };
 }
 

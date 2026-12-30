@@ -250,8 +250,11 @@ export function KpiEditor({ kpi }: { kpi: KpiEditorValue }) {
           </NativeSelect>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="kpi-edit-target">Target</Label>
+          <Label htmlFor="kpi-edit-target">Default target (used for new assignments)</Label>
           <Input id="kpi-edit-target" value={target} onChange={(event) => setTarget(event.target.value)} required />
+          <p className="text-sm text-muted-foreground">
+            Changing this does not change anyone&apos;s personal target. Use the table below for that.
+          </p>
         </div>
         <div className="space-y-1">
           <Label htmlFor="kpi-edit-threshold">Threshold %</Label>

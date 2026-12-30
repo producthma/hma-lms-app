@@ -5,7 +5,12 @@ import type { Actor } from "@/server/auth/actor";
 import { prisma } from "@/server/lib/db";
 import { AppError } from "@/server/lib/errors";
 import { assertTarget } from "@/server/lib/kpiRules";
-import { assertCanEditPersonKpis, canViewPersonKpis, metPersonalTarget } from "@/server/lib/personKpiRules";
+import {
+  assertCanEditPersonKpis,
+  canEditPersonKpis,
+  canViewPersonKpis,
+  metPersonalTarget,
+} from "@/server/lib/personKpiRules";
 import { writeAudit } from "@/server/services/audit.service";
 
 export async function getPersonKpiBoard(actor: Actor, userId: string) {
@@ -161,6 +166,55 @@ export async function updatePersonKpiTarget(actor: Actor, userId: string, kpiId:
     });
     return { id: saved.id, personalTarget: target };
   });
+}
+
+export async function bulkUpdateKpiPersonalTargets(actor: Actor, kpiId: string, personalTarget: number) {
+  if (actor.role === "EMPLOYEE") {
+    throw new AppError("FORBIDDEN", "You can set KPIs only for people on your team");
+  }
+  const kpi = await prisma.kpi.findUnique({
+    where: { id: kpiId },
+    select: { id: true, departmentId: true },
+  });
+  if (!kpi) {
+    throw new AppError("NOT_FOUND", "KPI not found");
+  }
+  if (actor.role !== "ADMIN" && kpi.departmentId !== actor.departmentId) {
+    throw new AppError("FORBIDDEN", "You cannot view this KPI");
+  }
+  const target = assertTarget(personalTarget);
+  const assignments = await prisma.kpiAssignment.findMany({
+    where: { kpiId: kpi.id, status: "ACTIVE" },
+    include: {
+      user: { select: { id: true, managerId: true, role: true, departmentId: true, status: true } },
+    },
+  });
+  const changing = assignments.filter(
+    (row) =>
+      row.user.status === "ACTIVE" &&
+      canEditPersonKpis(actor, row.user) &&
+      Number(row.personalTarget) !== target,
+  );
+  if (changing.length === 0) {
+    return { changed: 0, personalTarget: target };
+  }
+  await prisma.$transaction(async (tx) => {
+    await tx.kpiAssignment.updateMany({
+      where: { id: { in: changing.map((row) => row.id) } },
+      data: { personalTarget: new Prisma.Decimal(target) },
+    });
+    await tx.auditLog.createMany({
+      data: changing.map((row) => ({
+        actorId: actor.id,
+        action: "KPI_PERSON_TARGET_UPDATED",
+        entityType: "KpiAssignment",
+        entityId: row.id,
+        before: { personalTarget: Number(row.personalTarget) },
+        after: { personalTarget: target },
+      })),
+    });
+  });
+  return { changed: changing.length, personalTarget: target };
 }
 
 export async function endPersonKpi(actor: Actor, userId: string, kpiId: string) {
