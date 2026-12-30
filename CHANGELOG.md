@@ -9,6 +9,8 @@
 - What's new prompt, version footer, health check, and maintenance banner.
 
 ### Changed
+- Managers have a Courses tab on `/manager/courses` with the same catalogue and editor as admins.
+- Admins can assign a course to all employees, all managers, or individuals. Managers assign within their department.
 - The app is the master for departments, users, KPIs, courses, and results.
 - Leftover sheet sync code, settings, Google Sheet environment variables, and sync history screens are removed. Historical sync rows stay.
 

@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 export const GET = handle<Context>(async (_request, context) => {
   const actor = await requireUser();
   const { id } = await context.params;
-  if (actor.role === "ADMIN") {
+  if (actor.role === "ADMIN" || actor.role === "MANAGER") {
     return ok(await getEditableCourse(actor, id));
   }
   return ok(await getCatalogueCourse(actor, id));

@@ -108,7 +108,7 @@ function uniqueDepartments(departments: { id: string; name: string }[]) {
 }
 
 function assertAdmin(actor: Actor) {
-  if (actor.role !== "ADMIN") {
-    throw new AppError("FORBIDDEN", "Admins can view the course catalogue");
+  if (actor.role !== "ADMIN" && actor.role !== "MANAGER") {
+    throw new AppError("FORBIDDEN", "Admins and managers can view the course catalogue");
   }
 }

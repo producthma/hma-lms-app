@@ -18,7 +18,15 @@ export type CourseListRow = {
   problem: string | null;
 };
 
-export function CoursesBrowser({ courses, view }: { courses: CourseListRow[]; view: ListView }) {
+export function CoursesBrowser({
+  courses,
+  view,
+  courseBasePath = "/admin/courses",
+}: {
+  courses: CourseListRow[];
+  view: ListView;
+  courseBasePath?: string;
+}) {
   return (
     <div className="space-y-4">
       <ListToolbar title="Catalogue" listId="courses" view={view} />
@@ -32,7 +40,7 @@ export function CoursesBrowser({ courses, view }: { courses: CourseListRow[]; vi
               key: "title",
               header: "Title",
               cell: (course) => (
-                <Link className={uiTokens.link} href={`/admin/courses/${course.id}`}>{course.title}</Link>
+                <Link className={uiTokens.link} href={`${courseBasePath}/${course.id}`}>{course.title}</Link>
               ),
             },
             { key: "status", header: "Status", cell: (course) => <StatusBadge status={course.status} /> },
@@ -49,7 +57,7 @@ export function CoursesBrowser({ courses, view }: { courses: CourseListRow[]; vi
           {courses.map((course) => (
             <Card key={course.id}>
               <CardTitle>
-                <Link className={uiTokens.link} href={`/admin/courses/${course.id}`}>{course.title}</Link>
+                <Link className={uiTokens.link} href={`${courseBasePath}/${course.id}`}>{course.title}</Link>
               </CardTitle>
               <StatusBadge status={course.status} />
               <p className="text-sm tabular-nums">

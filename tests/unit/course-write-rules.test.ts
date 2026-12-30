@@ -13,10 +13,10 @@ const manager = { id: "m1", role: "MANAGER" as const, departmentId: "sales" };
 const employee = { id: "e1", role: "EMPLOYEE" as const, departmentId: "sales" };
 
 describe("course write rules", () => {
-  it("lets only an admin edit courses", () => {
+  it("lets an admin or manager edit courses", () => {
     expect(() => assertCanEditCourses(admin)).not.toThrow();
-    expect(() => assertCanEditCourses(manager)).toThrow(/admin/);
-    expect(() => assertCanEditCourses(employee)).toThrow(/admin/);
+    expect(() => assertCanEditCourses(manager)).not.toThrow();
+    expect(() => assertCanEditCourses(employee)).toThrow(/admin or manager/);
   });
 
   it("keeps content as http links", () => {

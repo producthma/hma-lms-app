@@ -16,7 +16,9 @@ const querySchema = z.object({
 });
 
 const bodySchema = z.object({
-  userId: z.string().min(1),
+  userId: z.string().min(1).optional(),
+  userIds: z.array(z.string().min(1)).optional(),
+  target: z.enum(["ALL_EMPLOYEES", "ALL_MANAGERS", "DEPARTMENT", "INDIVIDUALS"]).optional(),
   courseId: z.string().min(1),
   deadline: z.string().nullable().optional(),
   mandatory: z.boolean().optional(),

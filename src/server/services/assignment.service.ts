@@ -1,11 +1,11 @@
-import type { AssignmentStatus, Prisma } from "@prisma/client";
+import type { AssignmentStatus, Prisma, Role } from "@prisma/client";
 
 import type { Actor } from "@/server/auth/actor";
 import { AppError } from "@/server/lib/errors";
 import { getOverloadWarnAt } from "@/server/lib/settings";
 import { prisma } from "@/server/lib/db";
-import { canViewUser } from "@/server/policies/access";
-import { notify } from "@/server/services/notification.service";
+import { canManageLearner, canViewUser } from "@/server/policies/access";
+import { deliverEmails, notify } from "@/server/services/notification.service";
 import {
   endOfZonedDay,
   isActiveAssignment,
@@ -17,6 +17,25 @@ import {
 } from "@/server/lib/trainingRules";
 
 const activeStatuses: AssignmentStatus[] = ["ASSIGNED", "IN_PROGRESS", "PENDING_REVIEW"];
+
+export type AssignTarget = "ALL_EMPLOYEES" | "ALL_MANAGERS" | "DEPARTMENT" | "INDIVIDUALS";
+
+export type AssignTrainingInput = {
+  userId?: string;
+  userIds?: string[];
+  target?: AssignTarget;
+  courseId: string;
+  deadline?: string | null;
+  mandatory?: boolean;
+  kpiId?: string | null;
+};
+
+export type AssignTrainingResult = {
+  id?: string;
+  assigned: number;
+  skipped: number;
+  assignmentIds: string[];
+};
 
 export async function listAssignments(
   actor: Actor,
@@ -54,7 +73,7 @@ export async function overloadWarnings(actor: Actor) {
   }
   const warnAt = await getOverloadWarnAt();
   const users = await prisma.user.findMany({
-    where: actor.role === "ADMIN" ? { status: "ACTIVE" } : { managerId: actor.id, status: "ACTIVE" },
+    where: actor.role === "ADMIN" ? { status: "ACTIVE" } : departmentScope(actor),
     select: { id: true, name: true },
   });
   const counts = await prisma.assignment.groupBy({
@@ -73,7 +92,7 @@ export async function overloadWarnings(actor: Actor) {
 
 export async function getAssignment(actor: Actor, id: string, now = new Date()) {
   const row = await prisma.assignment.findUnique({ where: { id }, include: assignmentInclude });
-  if (!row || !canViewUser(actor, row.user)) {
+  if (!row || !canSeeAssignment(actor, row.user)) {
     throw new AppError("NOT_FOUND", "Training not found");
   }
   const history = await prisma.assignment.findMany({
@@ -83,56 +102,113 @@ export async function getAssignment(actor: Actor, id: string, now = new Date()) 
   return toAssignment(row, history, now);
 }
 
-export async function assignTraining(
-  actor: Actor,
-  input: { userId: string; courseId: string; deadline?: string | null; mandatory?: boolean; kpiId?: string | null },
-) {
+export async function assignTraining(actor: Actor, input: AssignTrainingInput): Promise<AssignTrainingResult> {
   assertManager(actor);
-  const target = await prisma.user.findUnique({ where: { id: input.userId }, select: { id: true, managerId: true, status: true } });
-  if (!target || target.status !== "ACTIVE" || !canViewUser(actor, target)) {
-    throw new AppError("FORBIDDEN", "You cannot assign training to this person");
-  }
+  const target = resolveTarget(actor, input);
   const course = await prisma.course.findUnique({ where: { id: input.courseId } });
   if (!course || course.status !== "PUBLISHED") {
     throw new AppError("BUSINESS_RULE", "Only a published course can be assigned");
   }
-  const existing = await prisma.assignment.findFirst({
-    where: { userId: input.userId, courseId: input.courseId, status: { in: activeStatuses } },
-  });
-  if (existing) {
-    throw new AppError("CONFLICT", "This person already has this course assigned");
+  const deadline = input.deadline ? parseDeadline(input.deadline) : null;
+  const mandatory = input.mandatory ?? true;
+  const single = target === "INDIVIDUALS" && (input.userIds?.length ?? (input.userId ? 1 : 0)) === 1 && !input.target;
+
+  const outcome = await prisma.$transaction(
+    async (tx) => {
+      const people = await loadTargets(tx, actor, target, input);
+      if (people.length === 0) {
+        throw new AppError("BUSINESS_RULE", "No active people match this assignment");
+      }
+      const existing = await tx.assignment.findMany({
+        where: {
+          courseId: input.courseId,
+          userId: { in: people.map((person) => person.id) },
+          status: { in: activeStatuses },
+        },
+        select: { userId: true },
+      });
+      const taken = new Set(existing.map((row) => row.userId));
+      const fresh = people.filter((person) => !taken.has(person.id));
+      if (single && fresh.length === 0) {
+        throw new AppError("CONFLICT", "This person already has this course assigned");
+      }
+      if (fresh.length === 0) {
+        return { assigned: 0, skipped: people.length, created: [] as { id: string; userId: string }[] };
+      }
+      const created = await tx.assignment.createManyAndReturn({
+        data: fresh.map((person) => ({
+          userId: person.id,
+          courseId: input.courseId,
+          source: "MANAGER" as const,
+          assignedById: actor.id,
+          deadline,
+          mandatory,
+          triggeringKpiId: input.kpiId ?? null,
+          status: "ASSIGNED" as const,
+        })),
+      });
+      await tx.auditLog.createMany({
+        data: created.map((row) => ({
+          actorId: actor.id,
+          action: "ASSIGNMENT_CREATED_MANUAL",
+          entityType: "Assignment",
+          entityId: row.id,
+          after: { userId: row.userId, courseId: input.courseId },
+        })),
+      });
+      if (!single) {
+        await tx.auditLog.create({
+          data: {
+            actorId: actor.id,
+            action: "ASSIGNMENT_BULK_CREATED",
+            entityType: "Course",
+            entityId: input.courseId,
+            after: {
+              target,
+              courseId: input.courseId,
+              assigned: created.length,
+              skipped: people.length - created.length,
+            },
+          },
+        });
+      }
+      await tx.notification.createMany({
+        data: created.map((row) => ({
+          userId: row.userId,
+          type: "ASSIGNMENT_CREATED",
+          title: "Training assigned",
+          body: `${course.title} was assigned to you.`,
+          link: `/training/${row.id}`,
+          dedupeKey: `ASSIGNMENT_CREATED:${row.id}`,
+        })),
+        skipDuplicates: true,
+      });
+      return {
+        assigned: created.length,
+        skipped: people.length - created.length,
+        created: created.map((row) => ({ id: row.id, userId: row.userId })),
+      };
+    },
+    { timeout: 20000 },
+  );
+
+  if (outcome.created.length > 0) {
+    const notices = await prisma.notification.findMany({
+      where: { dedupeKey: { in: outcome.created.map((row) => `ASSIGNMENT_CREATED:${row.id}`) } },
+      select: { id: true },
+    });
+    await deliverEmails(
+      notices.map((row) => row.id),
+      mandatory,
+    );
   }
-  const created = await prisma.assignment.create({
-    data: {
-      userId: input.userId,
-      courseId: input.courseId,
-      source: "MANAGER",
-      assignedById: actor.id,
-      deadline: input.deadline ? parseDeadline(input.deadline) : null,
-      mandatory: input.mandatory ?? true,
-      triggeringKpiId: input.kpiId ?? null,
-      status: "ASSIGNED",
-    },
-  });
-  await prisma.auditLog.create({
-    data: {
-      actorId: actor.id,
-      action: "ASSIGNMENT_CREATED_MANUAL",
-      entityType: "Assignment",
-      entityId: created.id,
-      after: { userId: input.userId, courseId: input.courseId },
-    },
-  });
-  await notify({
-    userId: input.userId,
-    type: "ASSIGNMENT_CREATED",
-    title: "Training assigned",
-    body: `${course.title} was assigned to you.`,
-    link: `/training/${created.id}`,
-    dedupeKey: `ASSIGNMENT_CREATED:${created.id}`,
-    mandatory: created.mandatory,
-  });
-  return { id: created.id };
+
+  return {
+    id: outcome.created[0]?.id,
+    assigned: outcome.assigned,
+    skipped: outcome.skipped,
+    assignmentIds: outcome.created.map((row) => row.id),
+  };
 }
 
 export async function updateAssignment(actor: Actor, id: string, input: { deadline?: string | null; mandatory?: boolean }) {
@@ -234,7 +310,7 @@ export async function resetAttempts(actor: Actor, id: string) {
 }
 
 const assignmentInclude = {
-  user: { select: { id: true, name: true, managerId: true } },
+  user: { select: { id: true, name: true, managerId: true, departmentId: true } },
   course: {
     select: {
       id: true,
@@ -250,14 +326,18 @@ const assignmentInclude = {
 
 async function assignmentWhere(actor: Actor, filters: { userId?: string; courseId?: string; status?: AssignmentStatusName; source?: "KPI_AUTO" | "MANAGER" | "SELF"; kpiId?: string; from?: Date; to?: Date; mine?: boolean }): Promise<Prisma.AssignmentWhereInput> {
   if (filters.userId) {
-    const target = await prisma.user.findUnique({ where: { id: filters.userId }, select: { id: true, managerId: true } });
-    if (!target || !canViewUser(actor, target)) {
+    const target = await prisma.user.findUnique({
+      where: { id: filters.userId },
+      select: { id: true, managerId: true, departmentId: true },
+    });
+    if (!target || !canSeeAssignment(actor, target)) {
       throw new AppError("FORBIDDEN", "You cannot view these assignments");
     }
   }
   const scopedUser = actor.role === "EMPLOYEE" || filters.mine ? actor.id : filters.userId;
   return {
-    userId: scopedUser ?? (actor.role === "MANAGER" ? { in: await teamIds(actor.id) } : undefined),
+    userId: scopedUser,
+    user: scopedUser ? undefined : actor.role === "MANAGER" ? departmentScope(actor) : undefined,
     courseId: filters.courseId,
     status: filters.status,
     source: filters.source,
@@ -268,11 +348,14 @@ async function assignmentWhere(actor: Actor, filters: { userId?: string; courseI
 
 async function manageable(actor: Actor, id: string) {
   assertManager(actor);
-  const row = await prisma.assignment.findUnique({ where: { id }, include: { user: { select: { id: true, managerId: true } } } });
+  const row = await prisma.assignment.findUnique({
+    where: { id },
+    include: { user: { select: { id: true, managerId: true, departmentId: true } } },
+  });
   if (!row || (!isActiveAssignment(row.status) && row.status !== "FAILED")) {
     throw new AppError("NOT_FOUND", "Training not found");
   }
-  if (actor.role === "MANAGER" && row.user.managerId !== actor.id && row.user.id !== actor.id) {
+  if (!canManageLearner(actor, row.user)) {
     throw new AppError("FORBIDDEN", "You cannot change this training");
   }
   return row;
@@ -311,9 +394,99 @@ function assertManager(actor: Actor) {
   }
 }
 
-async function teamIds(managerId: string): Promise<string[]> {
-  const users = await prisma.user.findMany({ where: { managerId }, select: { id: true } });
-  return users.map((user) => user.id);
+function canSeeAssignment(
+  actor: Actor,
+  target: { id: string; managerId: string | null; departmentId: string | null },
+): boolean {
+  if (actor.role === "MANAGER") {
+    return canManageLearner(actor, target);
+  }
+  return canViewUser(actor, target);
+}
+
+function departmentScope(actor: Actor): Prisma.UserWhereInput {
+  if (!actor.departmentId) {
+    return { id: actor.id, status: "ACTIVE" };
+  }
+  return { departmentId: actor.departmentId, status: "ACTIVE" };
+}
+
+function resolveTarget(actor: Actor, input: AssignTrainingInput): AssignTarget {
+  if (input.target) {
+    if (actor.role === "MANAGER" && (input.target === "ALL_EMPLOYEES" || input.target === "ALL_MANAGERS")) {
+      throw new AppError("FORBIDDEN", "Managers can assign only within their department");
+    }
+    if (actor.role === "ADMIN" && input.target === "DEPARTMENT") {
+      throw new AppError("VALIDATION_ERROR", "Admins assign to employees, managers, or individuals");
+    }
+    return input.target;
+  }
+  if (input.userIds && input.userIds.length > 0) {
+    return "INDIVIDUALS";
+  }
+  if (input.userId) {
+    return "INDIVIDUALS";
+  }
+  throw new AppError("VALIDATION_ERROR", "Choose who should receive this course");
+}
+
+async function loadTargets(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  target: AssignTarget,
+  input: AssignTrainingInput,
+) {
+  if (target === "ALL_EMPLOYEES") {
+    return tx.user.findMany({
+      where: { status: "ACTIVE", role: "EMPLOYEE" },
+      select: { id: true, departmentId: true, status: true, role: true },
+    });
+  }
+  if (target === "ALL_MANAGERS") {
+    return tx.user.findMany({
+      where: { status: "ACTIVE", role: "MANAGER" },
+      select: { id: true, departmentId: true, status: true, role: true },
+    });
+  }
+  if (target === "DEPARTMENT") {
+    if (actor.role !== "MANAGER" || !actor.departmentId) {
+      throw new AppError("FORBIDDEN", "You cannot assign training to this person");
+    }
+    return tx.user.findMany({
+      where: { status: "ACTIVE", departmentId: actor.departmentId },
+      select: { id: true, departmentId: true, status: true, role: true },
+    });
+  }
+
+  const ids = uniqueIds(input.userIds?.length ? input.userIds : input.userId ? [input.userId] : []);
+  if (ids.length === 0) {
+    throw new AppError("VALIDATION_ERROR", "Choose at least one person");
+  }
+  const people = await tx.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, departmentId: true, status: true, role: true },
+  });
+  if (people.length !== ids.length) {
+    throw new AppError("FORBIDDEN", "You cannot assign training to this person");
+  }
+  for (const person of people) {
+    if (person.status !== "ACTIVE" || !canAssignTo(actor, person)) {
+      throw new AppError("FORBIDDEN", "You cannot assign training to this person");
+    }
+  }
+  return people;
+}
+
+function canAssignTo(actor: Actor, target: { id: string; departmentId: string | null; status: string; role: Role }): boolean {
+  void target.role;
+  if (actor.role === "ADMIN") {
+    return target.status === "ACTIVE";
+  }
+  return canManageLearner(actor, target);
+}
+
+function uniqueIds(ids: string[]): string[] {
+  return [...new Set(ids.filter(Boolean))];
 }
 
 function parseDeadline(value: string): Date {
@@ -326,4 +499,3 @@ function parseDeadline(value: string): Date {
   }
   return parsed;
 }
-

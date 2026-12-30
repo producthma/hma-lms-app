@@ -171,14 +171,14 @@ describe("audit events are written when triggered", () => {
     await saveCourseAssessment(actor, manualCourse.id, { type: "SUBMISSION", maxAttempts: 3 });
     await updateCourse(actor, manualCourse.id, { status: "PUBLISHED" });
     const created = await assignTraining(actor, { userId: learner.id, courseId: manualCourse.id });
-    await updateAssignment(actor, created.id, { mandatory: false });
-    await prisma.assignment.update({ where: { id: created.id }, data: { status: "FAILED", attemptsUsed: 3 } });
-    await resetAttempts(actor, created.id);
-    await removeAssignment(actor, created.id, "No longer needed");
+    await updateAssignment(actor, created.id!, { mandatory: false });
+    await prisma.assignment.update({ where: { id: created.id! }, data: { status: "FAILED", attemptsUsed: 3 } });
+    await resetAttempts(actor, created.id!);
+    await removeAssignment(actor, created.id!, "No longer needed");
 
     const graded = await assignTraining(actor, { userId: learner.id, courseId: manualCourse.id });
     const attempt = await prisma.assessmentAttempt.create({
-      data: { assignmentId: graded.id, attemptNo: 1, passPctAtStart: 70, status: "SUBMITTED", submittedAt: new Date() },
+      data: { assignmentId: graded.id!, attemptNo: 1, passPctAtStart: 70, status: "SUBMITTED", submittedAt: new Date() },
     });
     await prisma.assignment.update({ where: { id: graded.id }, data: { status: "PENDING_REVIEW", attemptsUsed: 1 } });
     await gradeSubmission(actor, attempt.id, 80, "Good");

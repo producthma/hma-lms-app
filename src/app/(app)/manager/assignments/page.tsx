@@ -30,8 +30,10 @@ export default async function ManagerAssignmentsPage({
   const [courses, people] = await Promise.all([
     prisma.course.findMany({ where: { status: "PUBLISHED" }, select: { id: true, title: true }, orderBy: { title: "asc" } }),
     prisma.user.findMany({
-      where: actor.role === "ADMIN" ? { status: "ACTIVE" } : { managerId: actor.id, status: "ACTIVE" },
-      select: { id: true, name: true },
+      where: actor.departmentId
+        ? { departmentId: actor.departmentId, status: "ACTIVE" }
+        : { id: actor.id, status: "ACTIVE" },
+      select: { id: true, name: true, email: true, role: true },
       orderBy: { name: "asc" },
     }),
   ]);
@@ -39,7 +41,7 @@ export default async function ManagerAssignmentsPage({
     <section className={uiTokens.page}>
       <PageHeader
         title="Assignments"
-        actions={<AssignTrainingDialog action={assign} people={people} courses={courses} />}
+        actions={<AssignTrainingDialog action={assign} people={people} courses={courses} audience="manager" />}
       />
       {warnings.length > 0 ? (
         <ul className="text-sm">
@@ -74,7 +76,7 @@ export default async function ManagerAssignmentsPage({
   );
 }
 
-async function assign(formData: FormData): Promise<{ error?: string }> {
+async function assign(formData: FormData): Promise<{ error?: string; assigned?: number; skipped?: number }> {
   "use server";
   const { getCurrentActor: current } = await import("@/server/auth/currentUser");
   const { AppError } = await import("@/server/lib/errors");
@@ -84,13 +86,14 @@ async function assign(formData: FormData): Promise<{ error?: string }> {
   }
   const deadline = String(formData.get("deadline") || "");
   try {
-    await assignTraining(actor, {
-      userId: String(formData.get("userId")),
+    const result = await assignTraining(actor, {
+      target: String(formData.get("target") || "") as "DEPARTMENT" | "INDIVIDUALS",
+      userIds: formData.getAll("userIds").map(String),
       courseId: String(formData.get("courseId")),
       deadline: deadline || null,
       mandatory: formData.get("mandatory") === "on",
     });
-    return {};
+    return { assigned: result.assigned, skipped: result.skipped };
   } catch (error) {
     if (error instanceof AppError) {
       return { error: error.message };
