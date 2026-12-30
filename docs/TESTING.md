@@ -9,7 +9,7 @@
 | API | Vitest + route handler calls | Auth, validation, envelope, role access matrix |
 | E2E | Playwright | Main flows per role |
 
-Use a dedicated test database (`DATABASE_URL_TEST`), run migrations before the suite, truncate between tests. Insert departments, users, KPIs, courses, and results directly. A cutover test confirms historical `SyncRun` and `SyncIssue` rows stay, and that the sheet sync implementation is gone. Do not seed or test against the live or development database.
+Use a dedicated test database (`DATABASE_URL_TEST`), run migrations before the suite, truncate between tests. Insert departments, users, KPIs, courses, and results directly. The Product department script is dry-run by default; unit tests cover its catalogue, percent scale, exclusions, and argument parsing. Do not run that script against the live or development database from the test suite. A cutover test confirms historical `SyncRun` and `SyncIssue` rows stay, and that the sheet sync implementation is gone. Do not seed or test against the live or development database.
 
 Every row in `docs/edge-cases.md` with status **Covered** or **Default** must have a test whose name contains its ID (for example `EC-A08 does not assign from backfilled history`).
 

@@ -24,6 +24,10 @@ This repo is meant to be built with **Cursor**. Everything the AI needs is in th
 | `docs/TESTING.md` | Test strategy and the must-have test cases | Writing tests |
 | `.cursor/rules/*.mdc` | Cursor rules, loaded automatically | Always on |
 
+## Product department script
+
+`npm run add-product-department` prints a dry run. It does not write. `npm run add-product-department -- --apply --actor-email <admin email>` creates the Product department, Sabir and the three employees, 17 monthly KPIs with the Q1 2027 targets, and the exclusions. A second run skips rows that already exist. It does not change or delete existing data, and it does not set passwords. After apply, send each new user the welcome email from Users.
+
 The product source of truth is the PRD (FR-1 to FR-36). Where this pack makes a decision the PRD left open, it is marked **[Decision]**.
 
 ## How to use this with Cursor
