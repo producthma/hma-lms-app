@@ -74,6 +74,8 @@ List pages offer Table and Cards. Both views show the same fields. `ViewToggle` 
 
 Tables use `DataTable`: real `<table>` semantics, sticky header, consistent row height, empty/loading/error states, and horizontal scroll on small screens.
 
+Wide KPI grids (heatmap and result entry) put KPIs in rows by default, keep the first column and header sticky, and switch to one card per person on a phone. Empty cells use a quiet dash with a tooltip.
+
 Cards use `CardGrid` and `Card`.
 
 Empty lists use `EmptyState`. Route loading uses skeletons. Every route group has a loading screen and an error screen with a Try again button.

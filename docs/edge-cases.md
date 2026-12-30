@@ -193,7 +193,7 @@ Sheet sync is removed. The rows below are historical. Current behaviour is in `S
 | EC-D03 | Inactive users | Excluded from active metrics; included only when "include former employees" is ticked | Covered |
 | EC-D04 | Sync is stale or failing | Historical. Dashboards no longer show a last-synced label or stale banner | Covered |
 | EC-D05 | Manager with no reports | Empty team views | Default |
-| EC-D06 | Heatmap on a phone | Horizontal scroll with sticky first column | Covered (UI_SPEC) |
+| EC-D06 | Heatmap on a phone | One card per person listing KPIs vertically | Covered (UI_SPEC) |
 | EC-D07 | Large exports (many thousands of rows) | Streamed or paginated; request timeout handled | Default |
 | EC-D08 | Excel formula injection in exported cells (values starting with `=`, `+`, `-`, `@`) | Prefixed with an apostrophe/sanitised on export | Default |
 | EC-D09 | Timezone differences between server and users | All dates formatted in the configured timezone | Covered |

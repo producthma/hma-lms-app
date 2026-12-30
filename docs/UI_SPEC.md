@@ -84,7 +84,7 @@ Table + detail drawer: line chart of achievement % over cycles with target line 
 ## 4. Manager screens
 
 ### 4.1 Team dashboard (`/manager`) — PRD 5.2
-1. **Team KPI heatmap:** rows = employees, columns = KPIs, cell shows achievement % coloured by status; click a cell → score detail; click a row → employee drill-down. Cycle selector (default latest).
+1. **Team KPI heatmap:** default rows = KPIs, columns = employees. A Rows: KPIs / People toggle flips the grid and remembers the choice. The first column and header row stay sticky. Each cell shows a compact StatusBadge and achievement %. An empty cell is a dash with the tooltip "No score yet". Click a person → employee drill-down. Cycle selector (default latest).
 2. **Team training status:** stat tiles (Assigned, In progress, Pending review, Completed, Overdue, Failed) + stacked bar by employee.
 3. **Action list** (the most important widget): grouped lists with counts: Overdue trainings, Submissions to review, Failed (needs reset/reassign), Employees with Critical KPI and no training, **Overload warnings** (employee has > N active trainings).
 4. **Team impact:** before/after table (employee, KPI, course, baseline → after1 → after2, delta), viewable per KPI and per course; when several courses were completed for the same KPI in the same cycle window, a note explains they share the movement and shows the overlap count.
@@ -103,7 +103,7 @@ Managers can create and edit KPIs and exclusions for their own department. List 
 Managers see calculated results on the heatmap, per-employee KPI history, and a "No result yet for this cycle" state. Result entry is on `/manager/results`.
 
 ### 4.4a Results (`/manager/results`)
-Managers enter a raw value for their own team, for one ended cycle. The grid covers the team at once. Save drafts does not score or assign. Confirm calculates achievement and status. A correction keeps the score snapshot.
+Managers enter a raw value for their own team, for one ended cycle. The grid covers the team at once, with KPIs as rows by default and a Rows: KPIs / People toggle. Each cell is a compact input with the unit as a suffix. Save drafts and Confirm results stay in a sticky bar. Save drafts does not score or assign. Confirm calculates achievement and status. A correction keeps the score snapshot.
 
 ### 4.5 Reviews (`/manager/reviews`)
 Queue of submissions: employee, course, submitted at. Detail: text, file download, score input (0 to 100), feedback, Submit grade (shows pass/fail preview vs pass mark).
@@ -156,4 +156,4 @@ Filterable table with before/after JSON diff viewer.
 - Colour is never the only status indicator.
 - Heatmap and charts have a table fallback / accessible text summary.
 - Forms prevent double-submit; mutations show pending state.
-- Mobile: tables become stacked cards or scroll horizontally with sticky first column; heatmap scrolls horizontally.
+- Mobile: tables become stacked cards or scroll horizontally with sticky first column. Heatmap and result grids switch to one card per person.
