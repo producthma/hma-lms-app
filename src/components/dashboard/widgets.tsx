@@ -18,12 +18,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { StatCard } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { uiTokens } from "@/lib/ui-tokens";
 
 export { StatusBadge };
+export { Heatmap } from "@/components/dashboard/heatmap";
 
 const statIcons: Record<string, LucideIcon> = {
   "Open training": GraduationCap,
@@ -89,53 +89,5 @@ export function KpiCard({
       <p className="text-sm text-muted-foreground tabular-nums">{achievementPct == null ? "No score yet" : `${achievementPct}%`}</p>
       <Sparkline values={sparkline} />
     </Link>
-  );
-}
-
-export function Heatmap({
-  kpis,
-  rows,
-}: {
-  kpis: { id: string; name: string }[];
-  rows: { user: { id: string; name: string }; cells: Array<{ status: string; achievementPct: number } | null> }[];
-}) {
-  if (rows.length === 0) {
-    return <EmptyState title="No team scores yet" description="Heatmap cells appear after scores are recorded." />;
-  }
-  return (
-    <div className={`${uiTokens.radius} overflow-x-auto border`}>
-      <table className="w-full min-w-[40rem] caption-bottom text-sm tabular-nums">
-        <caption className="sr-only">Team KPI heatmap</caption>
-        <thead className="sticky top-0 z-10 bg-background">
-          <tr className="border-b">
-            <th scope="col" className={`${uiTokens.tableCell} text-left font-medium`}>Employee</th>
-            {kpis.map((kpi) => (
-              <th key={kpi.id} scope="col" className={`${uiTokens.tableCell} text-left font-medium`}>{kpi.name}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.user.id} className={`${uiTokens.tableRow} border-b last:border-0`}>
-              <td className={uiTokens.tableCell}>
-                <Link className={uiTokens.link} href={`/manager/team/${row.user.id}`}>{row.user.name}</Link>
-              </td>
-              {row.cells.map((cell, index) => (
-                <td key={kpis[index]?.id ?? index} className={uiTokens.tableCell}>
-                  {cell ? (
-                    <span className="flex flex-wrap items-center gap-1">
-                      <StatusBadge status={cell.status} />
-                      <span>{cell.achievementPct}%</span>
-                    </span>
-                  ) : (
-                    "No score yet"
-                  )}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }

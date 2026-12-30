@@ -176,7 +176,7 @@ export async function managerDashboard(actor: Actor, filters: DashboardFilters, 
   const activeCounts = countBy(assignments.filter((row) => isActive(row.status)).map((row) => row.userId));
   return {
     heatmap: {
-      kpis: kpis.map((kpi) => ({ id: kpi.id, name: kpi.name })),
+      kpis: kpis.map((kpi) => ({ id: kpi.id, name: kpi.name, unit: kpi.unit, target: Number(kpi.target) })),
       rows: users.map((user) => ({
         user,
         cells: kpis.map((kpi) => {

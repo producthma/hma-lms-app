@@ -62,7 +62,7 @@ export async function getResultGrid(actor: Actor, input: { departmentId?: string
     prisma.kpi.findMany({
       where: { departmentId, status: "ACTIVE" },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, unit: true, frequency: true },
+      select: { id: true, name: true, unit: true, frequency: true, target: true },
     }),
   ]);
   const userIds = people.map((person) => person.id);
@@ -83,7 +83,7 @@ export async function getResultGrid(actor: Actor, input: { departmentId?: string
   return {
     departmentId,
     cycleKey,
-    kpis,
+    kpis: kpis.map((kpi) => ({ ...kpi, target: Number(kpi.target) })),
     rows: people.map((person) => ({
       user: person,
       cells: kpis.map((kpi) => {

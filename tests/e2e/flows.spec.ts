@@ -105,6 +105,28 @@ test.describe("sheet to training", () => {
     await expect(page.getByRole("link", { name: /^library$/i })).toBeVisible();
   });
 
+  test("manager heatmap and results keep KPIs readable on desktop and phone", async ({ page }) => {
+    await signIn(page, "sales.manager@example.com");
+    await page.goto("/manager");
+    await expect(page.getByRole("heading", { level: 1, name: /team dashboard/i })).toBeVisible();
+    await expect(page.getByRole("group", { name: /rows: kpis or people/i })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: /^kpi$/i })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: /calls/i })).toBeVisible();
+    await expect(page.getByText("No score yet")).toHaveCount(0);
+    await page.getByRole("button", { name: /^people$/i }).click();
+    await expect(page.getByRole("columnheader", { name: /^employee$/i })).toBeVisible();
+    await page.goto("/manager/results");
+    await expect(page.getByRole("button", { name: /save drafts/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /confirm results/i })).toBeVisible();
+    await expect(page.getByText("No result", { exact: true })).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/manager");
+    await expect(page.getByRole("heading", { name: /riley sales/i })).toBeVisible();
+    await page.goto("/manager/results");
+    await expect(page.getByRole("heading", { name: /riley sales/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /save drafts/i })).toBeVisible();
+  });
+
   test("manager can open team assignments and reviews", async ({ page }) => {
     await signIn(page, "sales.manager@example.com");
     await expect(page.getByRole("navigation", { name: /primary/i }).getByRole("link", { name: /^courses$/i })).toBeVisible();

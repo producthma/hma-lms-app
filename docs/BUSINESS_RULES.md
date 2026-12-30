@@ -235,7 +235,7 @@ Define these in `dashboard.service.ts` so the same numbers appear everywhere.
 - **Completion rate:** `COMPLETED / (COMPLETED + FAILED + active assignments)` for assignments created in the selected period, excluding `REMOVED` and `CANCELLED`.
 - **On-time completion rate:** completed with `completedAt <= deadline` over completed assignments that had a deadline. Use for the success metric (80% target).
 - **KPI health (department):** for each active KPI × active employee, take the **latest cycle's** score status; show the share of ON_TRACK / AT_RISK / CRITICAL.
-- **Team KPI heatmap:** rows = team members, columns = department KPIs, cell = latest score status (+ achievement %). Empty cell = "No score yet".
+- **Team KPI heatmap:** default rows = department KPIs, columns = team members, cell = latest score status (+ achievement %). Empty cell = dash with "No score yet". A toggle can flip rows to team members.
 - **Employees with critical KPI and no training:** latest status CRITICAL for a KPI that has mapped courses, with no active or completed assignment since that score's cycle.
 - **Avg assessment score:** mean of `bestScorePct` over COMPLETED assignments in the period.
 - **Pass rate:** attempts passed / attempts graded.
