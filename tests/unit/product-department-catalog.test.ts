@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  PRODUCT_APPLY_MAX_WAIT_MS,
+  PRODUCT_APPLY_TIMEOUT_MS,
   PRODUCT_KPIS,
   PRODUCT_PEOPLE,
   PRODUCT_THRESHOLD_PCT,
@@ -62,5 +64,10 @@ describe("Product department catalogue", () => {
       apply: true,
       actorEmail: "admin@example.com",
     });
+  });
+
+  it("gives the apply transaction a long timeout for a remote database", () => {
+    expect(PRODUCT_APPLY_TIMEOUT_MS).toBe(120_000);
+    expect(PRODUCT_APPLY_MAX_WAIT_MS).toBe(20_000);
   });
 });

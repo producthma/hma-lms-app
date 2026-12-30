@@ -8,6 +8,10 @@ export const PRODUCT_DEPARTMENT_NAME = "Product";
 
 export const PRODUCT_THRESHOLD_PCT = 80;
 
+/** Interactive apply transaction. Remote databases need more than Prisma's 5s default. */
+export const PRODUCT_APPLY_TIMEOUT_MS = 120_000;
+export const PRODUCT_APPLY_MAX_WAIT_MS = 20_000;
+
 export type ProductPersonKey = "sabir" | "pavitra" | "shivam" | "rutvi";
 
 export type ProductPerson = {

@@ -14,6 +14,8 @@ import { readFileSync } from "node:fs";
 import { Prisma, PrismaClient } from "@prisma/client";
 
 import {
+  PRODUCT_APPLY_MAX_WAIT_MS,
+  PRODUCT_APPLY_TIMEOUT_MS,
   PRODUCT_DEPARTMENT_NAME,
   PRODUCT_KPIS,
   PRODUCT_PEOPLE,
@@ -25,11 +27,23 @@ import {
 
 loadEnvFile(".env");
 
+const EXCLUSION_REASON = "Product scorecard: this KPI belongs to another person";
+
 type Action = "create" | "skip" | "blocked";
 
 type Line = {
   action: Action;
   text: string;
+};
+
+type DbClient = PrismaClient | Prisma.TransactionClient;
+
+type Written = {
+  department: boolean;
+  users: string[];
+  kpis: string[];
+  exclusions: { kpiName: string; email: string }[];
+  head: boolean;
 };
 
 async function main(): Promise<void> {
@@ -40,6 +54,7 @@ async function main(): Promise<void> {
   }
 
   const prisma = new PrismaClient();
+  let applyCommitted = false;
   try {
     const plan = await buildPlan(prisma, args.actorEmail, args.apply);
     printSummary(args.apply, plan);
@@ -50,11 +65,22 @@ async function main(): Promise<void> {
     if (!args.apply) {
       return;
     }
-    await applyPlan(prisma, plan);
-    const after = await buildPlan(prisma, args.actorEmail, true);
-    console.log("");
-    console.log("Wrote the missing Product records. Existing rows were left unchanged.");
-    printCounts("After write", after);
+    const written = await applyPlan(prisma, args.actorEmail);
+    applyCommitted = true;
+    printWritten(written);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Product department setup failed.";
+    console.error(message);
+    if (args.apply) {
+      console.error(
+        applyCommitted
+          ? "Apply failed after the write committed. Product records were written."
+          : "Apply failed. Nothing was written.",
+      );
+    } else {
+      console.error("Nothing was written.");
+    }
+    process.exitCode = 1;
   } finally {
     await prisma.$disconnect();
   }
@@ -77,7 +103,7 @@ type Plan = {
 };
 
 async function buildPlan(
-  prisma: PrismaClient,
+  prisma: DbClient,
   actorEmail: string | null,
   apply: boolean,
 ): Promise<Plan> {
@@ -229,168 +255,271 @@ async function buildPlan(
   };
 }
 
-async function applyPlan(prisma: PrismaClient, plan: Plan): Promise<void> {
-  if (!plan.actorId) {
+async function applyPlan(prisma: PrismaClient, actorEmail: string | null): Promise<Written> {
+  return prisma.$transaction(
+    async (tx) => {
+      const plan = await buildPlan(tx, actorEmail, true);
+      if (plan.blocked.length > 0) {
+        throw new Error(plan.blocked.join(" "));
+      }
+      if (!plan.actorId) {
+        throw new Error("Apply needs an active admin actor.");
+      }
+      return writeMissing(tx, plan);
+    },
+    {
+      timeout: PRODUCT_APPLY_TIMEOUT_MS,
+      maxWait: PRODUCT_APPLY_MAX_WAIT_MS,
+    },
+  );
+}
+
+async function writeMissing(tx: Prisma.TransactionClient, plan: Plan): Promise<Written> {
+  const actorId = plan.actorId;
+  if (!actorId) {
     throw new Error("Apply needs an active admin actor.");
   }
-  const actorId = plan.actorId;
 
-  await prisma.$transaction(async (tx) => {
-    let departmentId = plan.departmentId;
-    if (plan.creates.department) {
-      const saved = await tx.department.create({
-        data: { name: PRODUCT_DEPARTMENT_NAME, status: "ACTIVE" },
-      });
-      departmentId = saved.id;
-      await tx.auditLog.create({
-        data: {
-          actorId,
-          action: "DEPARTMENT_CREATED",
-          entityType: "Department",
-          entityId: saved.id,
-          after: { name: saved.name, managerId: null, status: saved.status },
-        },
-      });
-    }
-    if (!departmentId) {
-      throw new Error("Product department is missing.");
-    }
+  const written: Written = {
+    department: false,
+    users: [],
+    kpis: [],
+    exclusions: [],
+    head: false,
+  };
+  const audits: Prisma.AuditLogCreateManyInput[] = [];
 
-    const sabir = PRODUCT_PEOPLE.find((person) => person.key === "sabir");
-    if (!sabir) {
-      throw new Error("Sabir is missing from the catalogue.");
-    }
+  let departmentId = plan.departmentId;
+  if (plan.creates.department) {
+    const saved = await tx.department.create({
+      data: { name: PRODUCT_DEPARTMENT_NAME, status: "ACTIVE" },
+    });
+    departmentId = saved.id;
+    written.department = true;
+    audits.push({
+      actorId,
+      action: "DEPARTMENT_CREATED",
+      entityType: "Department",
+      entityId: saved.id,
+      after: { name: saved.name, managerId: null, status: saved.status },
+    });
+  }
+  if (!departmentId) {
+    throw new Error("Product department is missing.");
+  }
 
-    const userIds = new Map<ProductPersonKey, string>();
-    for (const person of PRODUCT_PEOPLE) {
-      const existing = await tx.user.findUnique({
-        where: { email: person.email },
-        select: { id: true },
-      });
-      if (existing) {
-        userIds.set(person.key, existing.id);
-        continue;
-      }
-      const managerId = person.role === "EMPLOYEE" ? userIds.get("sabir") : null;
-      if (person.role === "EMPLOYEE" && !managerId) {
-        throw new Error("Sabir must exist before employees are created.");
-      }
-      const saved = await tx.user.create({
-        data: {
-          name: person.name,
-          email: person.email,
-          role: person.role,
+  const emails = PRODUCT_PEOPLE.map((person) => person.email);
+  const existingUsers = await tx.user.findMany({
+    where: { email: { in: emails } },
+    select: { id: true, email: true },
+  });
+  const existingEmails = new Set(existingUsers.map((user) => user.email));
+  const missingPeople = PRODUCT_PEOPLE.filter((person) => !existingEmails.has(person.email));
+
+  const sabir = PRODUCT_PEOPLE.find((person) => person.key === "sabir");
+  if (!sabir) {
+    throw new Error("Sabir is missing from the catalogue.");
+  }
+
+  const missingSabir = missingPeople.find((person) => person.key === "sabir");
+  if (missingSabir) {
+    await tx.user.createMany({
+      data: [
+        {
+          name: missingSabir.name,
+          email: missingSabir.email,
+          role: missingSabir.role,
           status: "ACTIVE",
           departmentId,
-          managerId,
-          jobTitle: person.jobTitle,
+          managerId: null,
+          jobTitle: missingSabir.jobTitle,
           passwordHash: null,
           welcomeSentAt: null,
         },
-      });
-      userIds.set(person.key, saved.id);
-      await tx.auditLog.create({
-        data: {
-          actorId,
-          action: "USER_CREATED",
-          entityType: "User",
-          entityId: saved.id,
-          after: { email: saved.email, role: saved.role },
-        },
-      });
-    }
+      ],
+      skipDuplicates: true,
+    });
+  }
 
-    if (plan.creates.head) {
-      const headId = userIds.get("sabir");
-      const current = await tx.department.findUnique({
-        where: { id: departmentId },
-        select: { managerId: true },
-      });
-      if (headId && current && current.managerId == null) {
-        await tx.department.update({
-          where: { id: departmentId },
-          data: { managerId: headId },
-        });
-        await tx.auditLog.create({
-          data: {
-            actorId,
-            action: "DEPARTMENT_HEAD_CHANGED",
-            entityType: "Department",
-            entityId: departmentId,
-            before: { managerId: null },
-            after: { managerId: headId },
-          },
-        });
-      }
-    }
-
-    const kpiIds = new Map<string, string>();
-    for (const kpi of PRODUCT_KPIS) {
-      const existing = await tx.kpi.findFirst({
-        where: { departmentId, name: { equals: kpi.name, mode: "insensitive" } },
-        select: { id: true },
-      });
-      if (existing) {
-        kpiIds.set(kpi.name, existing.id);
-        continue;
-      }
-      const saved = await tx.kpi.create({
-        data: {
-          departmentId,
-          name: kpi.name,
-          description: kpi.description,
-          unit: kpi.unit,
-          direction: "HIGHER_IS_BETTER",
-          target: new Prisma.Decimal(kpi.target),
-          thresholdPct: PRODUCT_THRESHOLD_PCT,
-          frequency: "MONTHLY",
-          weight: kpi.weight == null ? null : new Prisma.Decimal(kpi.weight),
-          status: "ACTIVE",
-        },
-      });
-      kpiIds.set(kpi.name, saved.id);
-      await tx.auditLog.create({
-        data: {
-          actorId,
-          action: "KPI_CREATED",
-          entityType: "Kpi",
-          entityId: saved.id,
-          after: { name: saved.name, departmentId, target: kpi.target, status: saved.status },
-        },
-      });
-    }
-
-    for (const row of plannedExclusions()) {
-      const kpiId = kpiIds.get(row.kpiName);
-      const userId = userIds.get(row.person);
-      if (!kpiId || !userId) {
-        throw new Error("Exclusion is missing a KPI or user.");
-      }
-      const existing = await tx.kpiExclusion.findUnique({
-        where: { kpiId_userId: { kpiId, userId } },
-        select: { id: true },
-      });
-      if (existing) {
-        continue;
-      }
-      await tx.kpiExclusion.create({
-        data: {
-          kpiId,
-          userId,
-          reason: "Product scorecard: this KPI belongs to another person",
-        },
-      });
-      await tx.auditLog.create({
-        data: {
-          actorId,
-          action: "KPI_EXCLUSION_ADDED",
-          entityType: "Kpi",
-          entityId: kpiId,
-          after: { userId, reason: "Product scorecard: this KPI belongs to another person" },
-        },
-      });
-    }
+  const usersAfterSabir = await tx.user.findMany({
+    where: { email: { in: emails } },
+    select: { id: true, email: true },
   });
+  const userIds = new Map<ProductPersonKey, string>();
+  for (const person of PRODUCT_PEOPLE) {
+    const row = usersAfterSabir.find((user) => user.email === person.email);
+    if (row) {
+      userIds.set(person.key, row.id);
+    }
+  }
+  const sabirId = userIds.get("sabir");
+  if (!sabirId) {
+    throw new Error("Sabir must exist before employees are created.");
+  }
+
+  const missingEmployees = missingPeople.filter((person) => person.role === "EMPLOYEE");
+  if (missingEmployees.length > 0) {
+    await tx.user.createMany({
+      data: missingEmployees.map((person) => ({
+        name: person.name,
+        email: person.email,
+        role: person.role,
+        status: "ACTIVE" as const,
+        departmentId,
+        managerId: sabirId,
+        jobTitle: person.jobTitle,
+        passwordHash: null,
+        welcomeSentAt: null,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  const usersAfterWrite = await tx.user.findMany({
+    where: { email: { in: emails } },
+    select: { id: true, email: true },
+  });
+  for (const person of PRODUCT_PEOPLE) {
+    const row = usersAfterWrite.find((user) => user.email === person.email);
+    if (!row) {
+      throw new Error(`User ${person.email} is missing after write.`);
+    }
+    userIds.set(person.key, row.id);
+    if (!existingEmails.has(person.email)) {
+      written.users.push(person.email);
+      audits.push({
+        actorId,
+        action: "USER_CREATED",
+        entityType: "User",
+        entityId: row.id,
+        after: { email: row.email, role: person.role },
+      });
+    }
+  }
+
+  if (plan.creates.head) {
+    const headId = userIds.get("sabir");
+    const current = await tx.department.findUnique({
+      where: { id: departmentId },
+      select: { managerId: true },
+    });
+    if (headId && current && current.managerId == null) {
+      await tx.department.update({
+        where: { id: departmentId },
+        data: { managerId: headId },
+      });
+      written.head = true;
+      audits.push({
+        actorId,
+        action: "DEPARTMENT_HEAD_CHANGED",
+        entityType: "Department",
+        entityId: departmentId,
+        before: { managerId: null },
+        after: { managerId: headId },
+      });
+    }
+  }
+
+  const existingKpis = await tx.kpi.findMany({
+    where: { departmentId },
+    select: { id: true, name: true },
+  });
+  const kpiByName = new Map(existingKpis.map((kpi) => [kpi.name.toLowerCase(), kpi]));
+  const missingKpis = PRODUCT_KPIS.filter((kpi) => !kpiByName.has(kpi.name.toLowerCase()));
+  if (missingKpis.length > 0) {
+    await tx.kpi.createMany({
+      data: missingKpis.map((kpi) => ({
+        departmentId,
+        name: kpi.name,
+        description: kpi.description,
+        unit: kpi.unit,
+        direction: "HIGHER_IS_BETTER" as const,
+        target: new Prisma.Decimal(kpi.target),
+        thresholdPct: PRODUCT_THRESHOLD_PCT,
+        frequency: "MONTHLY" as const,
+        weight: kpi.weight == null ? null : new Prisma.Decimal(kpi.weight),
+        status: "ACTIVE" as const,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  const kpisAfterWrite = await tx.kpi.findMany({
+    where: { departmentId },
+    select: { id: true, name: true },
+  });
+  const kpiIds = new Map<string, string>();
+  for (const kpi of PRODUCT_KPIS) {
+    const row = kpisAfterWrite.find((item) => item.name.toLowerCase() === kpi.name.toLowerCase());
+    if (!row) {
+      throw new Error(`KPI ${kpi.name} is missing after write.`);
+    }
+    kpiIds.set(kpi.name, row.id);
+    if (!kpiByName.has(kpi.name.toLowerCase())) {
+      written.kpis.push(kpi.name);
+      audits.push({
+        actorId,
+        action: "KPI_CREATED",
+        entityType: "Kpi",
+        entityId: row.id,
+        after: { name: row.name, departmentId, target: kpi.target, status: "ACTIVE" },
+      });
+    }
+  }
+
+  const existingExclusions = await tx.kpiExclusion.findMany({
+    where: { kpiId: { in: [...kpiIds.values()] } },
+    select: { kpiId: true, userId: true },
+  });
+  const exclusionKeys = new Set(existingExclusions.map((row) => `${row.kpiId}:${row.userId}`));
+  const missingExclusions: { kpiId: string; userId: string; kpiName: string; email: string }[] = [];
+  for (const row of plannedExclusions()) {
+    const kpiId = kpiIds.get(row.kpiName);
+    const person = PRODUCT_PEOPLE.find((item) => item.key === row.person);
+    const userId = userIds.get(row.person);
+    if (!kpiId || !person || !userId) {
+      throw new Error("Exclusion is missing a KPI or user.");
+    }
+    if (exclusionKeys.has(`${kpiId}:${userId}`)) {
+      continue;
+    }
+    missingExclusions.push({ kpiId, userId, kpiName: row.kpiName, email: person.email });
+  }
+  if (missingExclusions.length > 0) {
+    await tx.kpiExclusion.createMany({
+      data: missingExclusions.map((row) => ({
+        kpiId: row.kpiId,
+        userId: row.userId,
+        reason: EXCLUSION_REASON,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  const exclusionsAfterWrite = await tx.kpiExclusion.findMany({
+    where: { kpiId: { in: [...kpiIds.values()] } },
+    select: { kpiId: true, userId: true },
+  });
+  const exclusionAfterKeys = new Set(exclusionsAfterWrite.map((row) => `${row.kpiId}:${row.userId}`));
+  for (const row of missingExclusions) {
+    if (!exclusionAfterKeys.has(`${row.kpiId}:${row.userId}`)) {
+      throw new Error("Exclusion is missing after write.");
+    }
+    written.exclusions.push({ kpiName: row.kpiName, email: row.email });
+    audits.push({
+      actorId,
+      action: "KPI_EXCLUSION_ADDED",
+      entityType: "Kpi",
+      entityId: row.kpiId,
+      after: { userId: row.userId, reason: EXCLUSION_REASON },
+    });
+  }
+
+  if (audits.length > 0) {
+    await tx.auditLog.createMany({ data: audits });
+  }
+
+  return written;
 }
 
 function printSummary(apply: boolean, plan: Plan): void {
@@ -421,6 +550,39 @@ function printSummary(apply: boolean, plan: Plan): void {
 function printCounts(label: string, plan: Plan): void {
   console.log(
     `${label}: department ${plan.creates.department ? 1 : 0}, users ${plan.creates.users.length}, KPIs ${plan.creates.kpis.length}, exclusions ${plan.creates.exclusions.length}, head ${plan.creates.head ? 1 : 0}, blocked ${plan.blocked.length}`,
+  );
+}
+
+function printWritten(written: Written): void {
+  console.log("");
+  const wroteAnything =
+    written.department ||
+    written.users.length > 0 ||
+    written.kpis.length > 0 ||
+    written.exclusions.length > 0 ||
+    written.head;
+  if (!wroteAnything) {
+    console.log("Wrote nothing. Every Product record was already present. Existing rows were left unchanged.");
+    return;
+  }
+  console.log("Wrote the missing Product records. Existing rows were left unchanged.");
+  if (written.department) {
+    console.log(`wrote    Department ${PRODUCT_DEPARTMENT_NAME}`);
+  }
+  for (const email of written.users) {
+    console.log(`wrote    User ${email}`);
+  }
+  if (written.head) {
+    console.log(`wrote    ${PRODUCT_DEPARTMENT_NAME} head`);
+  }
+  for (const name of written.kpis) {
+    console.log(`wrote    KPI ${name}`);
+  }
+  for (const row of written.exclusions) {
+    console.log(`wrote    Exclusion ${row.kpiName} · ${row.email}`);
+  }
+  console.log(
+    `Wrote: department ${written.department ? 1 : 0}, users ${written.users.length}, KPIs ${written.kpis.length}, exclusions ${written.exclusions.length}, head ${written.head ? 1 : 0}`,
   );
 }
 
@@ -455,5 +617,6 @@ function loadEnvFile(file: string): void {
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : "Product department setup failed.";
   console.error(message);
+  console.error("Nothing was written.");
   process.exitCode = 1;
 });
