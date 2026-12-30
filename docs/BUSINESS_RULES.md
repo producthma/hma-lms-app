@@ -1,6 +1,6 @@
 # Business Rules
 
-This is the **source of truth for behaviour**. Admins can write departments, users, and courses in the app. Managers and admins can write KPI definitions and exclusions in the app, and admins can change KPI course links. Managers can enter and correct KPI results for their own team, and admins can do this for every department. Employees only view. People enter the raw result, and the app calculates achievement and status. Sheet sync no longer applies, so in-app department, user, KPI, course, and result edits are not overwritten. Existing records, scores, and training stay. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
+This is the **source of truth for behaviour**. Admins can write departments and users in the app. Managers and admins can write courses in the app. Managers and admins can write KPI definitions and exclusions in the app, and admins can change KPI course links. Managers can enter and correct KPI results for their own team, and admins can do this for every department. Employees only view. People enter the raw result, and the app calculates achievement and status. Sheet sync no longer applies, so in-app department, user, KPI, course, and result edits are not overwritten. Existing records, scores, and training stay. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
 
 ## 1. Cycles (`src/server/lib/cycles.ts`)
 
@@ -103,19 +103,20 @@ Rules:
 
 ### Manager edits (FR-19)
 
-A manager can, for **their team members' assignments**:
+A manager can, for **assignments of active people in their own department, including themselves**:
 - change the deadline (must be today or later; notify employee `ASSIGNMENT_UPDATED`),
 - change the course (implemented as: remove the old assignment with reason `"Replaced"` and create a new `MANAGER` assignment),
 - add extra training manually (`source = MANAGER`, `assignedById`),
 - remove an assignment: `reason` **required**; status → `REMOVED`, `removedAt`, `removedReason`; audit `ASSIGNMENT_REMOVED`; notify employee.
 - Mandatory flag can be toggled.
-- Admin can do all of this for anyone.
+- A manager request for anyone outside their department is rejected with 403.
+- Admin can assign to all active employees, all active managers, or chosen individuals, and can do the other assignment actions for anyone.
 
 Each assignment keeps its `source` and `triggeringKpiId` (FR-20).
 
 ## 6. Library and self-enrollment — FR-21 to FR-25
 
-- Admins can create a draft course and edit its title, description, category, tags, duration, content links, assessment, and quiz questions in the app. Managers and employees only view published courses in the library. The library lists only `PUBLISHED` courses to everyone logged in; admins also see DRAFT/ARCHIVED in the catalogue.
+- Admins and managers can create a draft course and edit its title, description, category, tags, duration, content links, assessment, and quiz questions in the app. Employees only view published courses in the library. The library lists only `PUBLISHED` courses to everyone logged in; admins and managers also see DRAFT/ARCHIVED in the catalogue.
 - Content items are **links** (YouTube, Google Drive, PDF URL, etc.), not uploaded files. The player embeds where possible (YouTube, Drive preview) and otherwise opens the link in a new tab. Because embedded content cannot be tracked, the employee clicks **Mark as viewed** per item.
 - **Self-enroll (FR-24):** creates `Assignment {source: SELF, deadline: null, mandatory: false}`. Blocked if an active assignment exists for that course (just open the existing one).
 - Archiving a course: existing active assignments continue; no new assignments or enrollments.
@@ -251,11 +252,11 @@ Default period filter: last 90 days; presets 30/90/365 and custom range. All das
 | View KPI definitions | own department | own department | all |
 | Create/edit users and departments | ✘ | ✘ | ✔ |
 | Create/edit KPIs and exclusions | ✘ | own department | ✔ |
-| Create/edit courses | ✘ | ✘ | ✔ |
+| Create/edit courses | ✘ | ✔ | ✔ |
 | Enter and correct KPI results | ✘ | own team | ✔ |
 | Change departments, users, KPIs, courses, or results in the sheet | ✘ | ✘ | ✘ |
 | Browse library, self-enroll, take assessments | ✔ | ✔ | ✔ |
-| Edit/remove assignments, reset attempts, add manual assignment | ✘ | team only | ✔ |
+| Edit/remove assignments, reset attempts, add manual assignment | ✘ | own department | ✔ |
 | Grade submissions | ✘ | team only | ✔ |
 | Change settings | ✘ | ✘ | ✔ |
 | Send / resend welcome emails | ✘ | ✘ | ✔ |
@@ -267,7 +268,7 @@ Implement every row as a unit-tested policy function. Route access is never deci
 
 ## 13. Audit log events
 
-`RESULT_DRAFT_SAVED`, `SCORE_RECORDED`, `SCORE_CORRECTED`, `KPI_CREATED`, `KPI_UPDATED`, `KPI_ARCHIVED`, `KPI_RESTORED`, `KPI_COURSE_LINKED`, `KPI_COURSE_UNLINKED`, `KPI_EXCLUSION_ADDED`, `KPI_EXCLUSION_REMOVED`, `COURSE_CREATED`, `COURSE_UPDATED`, `COURSE_PUBLISHED`, `COURSE_ARCHIVED`, `COURSE_RESTORED`, `COURSE_CONTENT_ADDED`, `COURSE_CONTENT_UPDATED`, `COURSE_CONTENT_ARCHIVED`, `COURSE_ASSESSMENT_UPDATED`, `COURSE_QUESTION_ADDED`, `COURSE_QUESTION_UPDATED`, `COURSE_QUESTION_ARCHIVED`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`. Earlier sync events stay in the log as history: `SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `COURSE_PUBLISHED_BY_SYNC`, `SYNC_RUN`, `SYNC_FORCED`. In-app department, user, KPI, course, and result writes store the human actor as `actorId`. Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
+`RESULT_DRAFT_SAVED`, `SCORE_RECORDED`, `SCORE_CORRECTED`, `KPI_CREATED`, `KPI_UPDATED`, `KPI_ARCHIVED`, `KPI_RESTORED`, `KPI_COURSE_LINKED`, `KPI_COURSE_UNLINKED`, `KPI_EXCLUSION_ADDED`, `KPI_EXCLUSION_REMOVED`, `COURSE_CREATED`, `COURSE_UPDATED`, `COURSE_PUBLISHED`, `COURSE_ARCHIVED`, `COURSE_RESTORED`, `COURSE_CONTENT_ADDED`, `COURSE_CONTENT_UPDATED`, `COURSE_CONTENT_ARCHIVED`, `COURSE_ASSESSMENT_UPDATED`, `COURSE_QUESTION_ADDED`, `COURSE_QUESTION_UPDATED`, `COURSE_QUESTION_ARCHIVED`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_BULK_CREATED`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`. Earlier sync events stay in the log as history: `SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `COURSE_PUBLISHED_BY_SYNC`, `SYNC_RUN`, `SYNC_FORCED`. In-app department, user, KPI, course, and result writes store the human actor as `actorId`. Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
 
 ## 14. Sheet sync
 

@@ -48,7 +48,7 @@ export type CourseAssessmentValue = {
   questions: CourseQuestionValue[];
 } | null;
 
-export function CourseCreateForm() {
+export function CourseCreateForm({ detailBasePath = "/admin/courses" }: { detailBasePath?: string }) {
   const router = useRouter();
   const [courseCode, setCourseCode] = useState("");
   const [title, setTitle] = useState("");
@@ -81,7 +81,7 @@ export function CourseCreateForm() {
       setMessage(body.error?.message ?? "Could not create the course");
       return;
     }
-    router.push(`/admin/courses/${body.data.id}`);
+    router.push(`${detailBasePath}/${body.data.id}`);
     router.refresh();
   }
 

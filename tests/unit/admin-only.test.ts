@@ -82,6 +82,7 @@ describe("admin-only role", () => {
       "Team",
       "KPIs",
       "Results",
+      "Courses",
       "Assignments",
       "Reviews",
       "Notifications",

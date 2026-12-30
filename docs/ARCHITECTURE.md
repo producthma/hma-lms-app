@@ -39,7 +39,7 @@
 │  │  │  ├─ library/ [courseId]/
 │  │  │  ├─ assessments/[attemptId]/
 │  │  │  ├─ notifications/
-│  │  │  ├─ manager/ (dashboard, team, kpis, assignments, reviews)  # no score entry
+│  │  │  ├─ manager/ (dashboard, team, kpis, results, courses, assignments, reviews)
 │  │  │  └─ admin/ (dashboard, users, departments, kpis, results, courses, reports, settings, audit-log)
 │  │  └─ api/                        # route handlers (thin)
 │  ├─ server/

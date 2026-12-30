@@ -63,15 +63,15 @@ There is **no** endpoint to create, edit or import scores.
 |---|---|---|---|
 | GET | `/library` | E M A | PUBLISHED only. Filters `q, category, skill, format, durationMax, kpiId, departmentId`, sort `title/newest/duration`. Each item includes the caller's own status (`NOT_STARTED/IN_PROGRESS/COMPLETED`) |
 | GET | `/library/:courseId` | E M A | Content list (titles, types and links), assessment summary (no answers), supported KPIs, caller's status |
-| GET | `/courses` | A | Catalogue, all statuses |
-| POST | `/courses` | A | Create a draft course |
-| GET | `/courses/:id` | A | Contents, assessment, mapped KPIs |
-| PATCH | `/courses/:id` | A | Edit details, publish, archive, or restore. Publish needs content and a valid assessment. Archive keeps the id and assignments. |
-| POST | `/courses/:id/contents` | A | Add a content link |
-| PATCH | `/courses/:id/contents/:contentId` | A | Edit, reorder, or deactivate a content link. The content id stays the same. |
-| PATCH | `/courses/:id/assessment` | A | Create or edit the quiz or submission assessment |
-| POST | `/courses/:id/questions` | A | Add a quiz question |
-| PATCH | `/courses/:id/questions/:questionId` | A | Edit or deactivate a question. A question already served in an attempt is kept, and the edit becomes a new question. |
+| GET | `/courses` | M A | Catalogue, all statuses |
+| POST | `/courses` | M A | Create a draft course |
+| GET | `/courses/:id` | M A | Contents, assessment, mapped KPIs |
+| PATCH | `/courses/:id` | M A | Edit details, publish, archive, or restore. Publish needs content and a valid assessment. Archive keeps the id and assignments. |
+| POST | `/courses/:id/contents` | M A | Add a content link |
+| PATCH | `/courses/:id/contents/:contentId` | M A | Edit, reorder, or deactivate a content link. The content id stays the same. |
+| PATCH | `/courses/:id/assessment` | M A | Create or edit the quiz or submission assessment |
+| POST | `/courses/:id/questions` | M A | Add a quiz question |
+| PATCH | `/courses/:id/questions/:questionId` | M A | Edit or deactivate a question. A question already served in an attempt is kept, and the edit becomes a new question. |
 
 Course content items are **links**; there is no content upload or file-serving endpoint for course material.
 
@@ -79,15 +79,15 @@ Course content items are **links**; there is no content upload or file-serving e
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
-| GET | `/assignments` | self, M(team), A | Filters `userId, courseId, status, source, kpiId, overdue=true, from, to`. Response adds derived `isOverdue`, `progressPct`, `isLate` |
+| GET | `/assignments` | self, M(department), A | Filters `userId, courseId, status, source, kpiId, overdue=true, from, to`. Response adds derived `isOverdue`, `progressPct`, `isLate` |
 | GET | `/assignments/mine` | E M A | Shortcut for self |
-| POST | `/assignments` | M(team) A | Manual assignment: `{userId, courseId, deadline?, mandatory?, kpiId?}` |
+| POST | `/assignments` | M(department) A | Manual assignment: `{userId?, userIds?, target?, courseId, deadline?, mandatory?, kpiId?}`. Admin targets: `ALL_EMPLOYEES`, `ALL_MANAGERS`, `INDIVIDUALS`. Manager targets: `DEPARTMENT`, `INDIVIDUALS`. Anyone outside a manager's department is 403. Response includes `assigned` and `skipped`. |
 | POST | `/assignments/self-enroll` | E M A | `{courseId}` (FR-24) |
-| GET | `/assignments/:id` | self, M(team), A | Includes contents with per-item viewed flag, attempts summary |
-| PATCH | `/assignments/:id` | M(team) A | `{deadline?, mandatory?}` |
-| POST | `/assignments/:id/remove` | M(team) A | `{reason}` required |
-| POST | `/assignments/:id/swap-course` | M(team) A | `{newCourseId, reason?}` (remove + create) |
-| POST | `/assignments/:id/reset-attempts` | M(team) A | Only when FAILED or attempts exhausted |
+| GET | `/assignments/:id` | self, M(department), A | Includes contents with per-item viewed flag, attempts summary |
+| PATCH | `/assignments/:id` | M(department) A | `{deadline?, mandatory?}` |
+| POST | `/assignments/:id/remove` | M(department) A | `{reason}` required |
+| POST | `/assignments/:id/swap-course` | M(department) A | `{newCourseId, reason?}` (remove + create) |
+| POST | `/assignments/:id/reset-attempts` | M(department) A | Only when FAILED or attempts exhausted |
 | POST | `/assignments/:id/contents/:contentId/viewed` | self | Marks content viewed; updates status/progress |
 | POST | `/assignments/:id/attempts` | self | Starts an attempt; returns questions (without answers), shuffled; error if locked/no attempts |
 | PATCH | `/attempts/:id/answers` | self | Autosave of quiz answers (`{answers}`), idempotent; rejected if the attempt is submitted/expired |

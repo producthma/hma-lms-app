@@ -24,7 +24,8 @@ Every row in `docs/edge-cases.md` with status **Covered** or **Default** must ha
 ### Authorization (API, every endpoint)
 - Employee cannot read another employee's scores/assignments (403/404).
 - Manager A cannot see or edit manager B's team, KPIs or assignments.
-- Employees and managers cannot create or edit users, departments, or courses. Employees cannot create or edit KPIs or results. Managers cannot edit another department's KPIs or change course links. Managers cannot enter results for someone outside their team.
+- Employees cannot create or edit users, departments, or courses. Managers cannot create or edit users or departments. Managers can open `/manager/courses` and cannot open `/admin/courses`. Admins cannot open `/manager/courses`. Employees cannot create or edit KPIs or results. Managers cannot edit another department's KPIs or change course links. Managers cannot enter results for someone outside their team. Managers cannot assign training to anyone outside their department.
+- Admin bulk assignment covers all employees, all managers, and individuals. Duplicates are skipped. Inactive users are not assigned.
 - Result drafts do not create a score or assignment. Confirming a raw value uses the existing scoring path. A correction keeps the score id and snapshot, and audits the human actor.
 - Admin course writes keep course, content, and question ids, keep viewed marks after reorder, keep in-progress attempt questions, refuse publish without content and a valid assessment, archive instead of deleting, and audit the admin.
 - Admin department and user writes keep ids, audit the admin, refuse a save that leaves no active admin, and cancel open assignments on deactivate.

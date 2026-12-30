@@ -15,8 +15,8 @@ export type CourseStatusName = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 export type QuestionOption = { id: string; text: string };
 
 export function assertCanEditCourses(actor: CourseActor): void {
-  if (actor.role !== "ADMIN") {
-    throw new AppError("FORBIDDEN", "Only an admin can edit courses");
+  if (actor.role !== "ADMIN" && actor.role !== "MANAGER") {
+    throw new AppError("FORBIDDEN", "Only an admin or manager can edit courses");
   }
 }
 

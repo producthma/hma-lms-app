@@ -65,19 +65,19 @@ describe("in-app course writes", () => {
     const employee = { id: employeeUser.id, role: "EMPLOYEE" as const, departmentId: null };
 
     await expect(
-      createCourse(manager, {
-        courseCode: `NO-${stamp}`,
-        title: "Denied",
-        category: "Sales",
-      }),
-    ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(
       createCourse(employee, {
         courseCode: `NO2-${stamp}`,
         title: "Denied",
         category: "Sales",
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      createCourse(manager, {
+        courseCode: `MGR-${stamp}`,
+        title: "Manager draft",
+        category: "Sales",
+      }),
+    ).resolves.toMatchObject({ title: "Manager draft" });
 
     const created = await createCourse(admin, {
       courseCode: `CS-${stamp}`,

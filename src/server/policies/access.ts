@@ -17,6 +17,28 @@ export function canViewUser(
   return actor.role === "MANAGER" && target.managerId === actor.id;
 }
 
+/**
+ * Assignment scope. Admins can reach every user. Managers can reach every
+ * user in their own department, including themselves. Employees can reach
+ * only themselves. A manager with no department can reach only themselves.
+ */
+export function canManageLearner(
+  actor: Actor,
+  target: { id: string; departmentId: string | null },
+): boolean {
+  if (actor.role === "ADMIN") {
+    return true;
+  }
+  if (actor.id === target.id) {
+    return true;
+  }
+  return (
+    actor.role === "MANAGER" &&
+    actor.departmentId != null &&
+    target.departmentId === actor.departmentId
+  );
+}
+
 export function canAccessAdmin(actor: Actor): boolean {
   return actor.role === "ADMIN";
 }

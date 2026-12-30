@@ -107,6 +107,11 @@ test.describe("sheet to training", () => {
 
   test("manager can open team assignments and reviews", async ({ page }) => {
     await signIn(page, "sales.manager@example.com");
+    await expect(page.getByRole("navigation", { name: /primary/i }).getByRole("link", { name: /^courses$/i })).toBeVisible();
+    await page.goto("/manager/courses");
+    await expect(page.getByRole("heading", { level: 1, name: /^courses$/i })).toBeVisible();
+    await page.goto("/admin/courses");
+    await expect(page).not.toHaveURL(/\/admin\/courses/);
     await page.goto("/manager/assignments");
     await expect(page.getByRole("heading", { level: 1, name: /assignment/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /assign training/i })).toBeVisible();

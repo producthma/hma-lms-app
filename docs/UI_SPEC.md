@@ -1,6 +1,6 @@
 # UI Specification
 
-**Data note:** admins can create and edit departments, users, and courses in the app. Managers and admins can create and edit KPI definitions and exclusions. Admins can link and unlink KPI courses. Managers can enter and correct raw KPI results for their own team, and admins can do this for every department. Employees only view. Sheet sync no longer applies, so those edits are not overwritten. Nobody enters a score percent.
+**Data note:** admins can create and edit departments and users in the app. Managers and admins can create and edit courses, and KPI definitions and exclusions. Admins can link and unlink KPI courses. Managers can enter and correct raw KPI results for their own team, and admins can do this for every department. Employees only view. Sheet sync no longer applies, so those edits are not overwritten. Nobody enters a score percent.
 
 Design goals: clean, dense-but-readable HR dashboard; works on desktop first and is usable on mobile browsers. Use shadcn/ui components, Tailwind, lucide icons, Recharts. Light theme required; dark mode optional.
 
@@ -10,7 +10,7 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 - **Navigation by role:**
   - Each role sees only its own menu. Admins do NOT get personal pages; if someone is also a manager or employee, they use a separate account for that.
   - Employee: Dashboard, My KPIs, My Training, Library, Notifications.
-  - Manager: everything an employee sees, plus Team Dashboard, Team, KPIs, Results, Assignments, Reviews.
+  - Manager: everything an employee sees, plus Team Dashboard, Team, KPIs, Results, Courses, Assignments, Reviews.
   - Admin (starts on Org Dashboard): Org Dashboard, Users, Departments, KPIs, Results, Courses, Assignments (org-wide), Reviews (only submissions no manager can grade), Reports, Settings, Audit Log, Notifications (admin alerts such as role changes). No My KPIs, My Training, Library, Team Dashboard or Team.
 - **Landing page after login:** Employee -> /dashboard, Manager -> /manager, Admin -> /admin (Org Dashboard). An admin who opens an employee-only page is redirected to /admin.
 - **Status colours (consistent everywhere):** ON_TRACK green, AT_RISK amber, CRITICAL red; assignment statuses: Assigned (blue), In progress (indigo), Pending review (purple), Completed (green), Failed (red), Overdue (red outline badge), Removed/Cancelled (grey). Always pair colour with text/icon (accessibility).
@@ -38,7 +38,8 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 | `/manager/team`, `/manager/team/[userId]` | M | Team list; employee drill-down (their dashboard view + actions) |
 | `/manager/kpis`, `/manager/kpis/[id]` | M | KPI definitions, exclusions, and latest team results |
 | `/manager/results` | M | Cycle grid for entering and correcting raw results for the manager's own team |
-| `/manager/assignments` | M | Auto-assignment management (FR-19) |
+| `/manager/courses`, `/manager/courses/[id]` | M | Same catalogue and editor as `/admin/courses`, on manager routes |
+| `/manager/assignments` | M | Department assignment management (FR-19) |
 | `/manager/reviews` | M | Submissions to grade |
 | `/admin` | A | Org dashboard, the admin's home page (5.3) |
 | `/admin/users`, `/admin/users/[id]` | A | User list/detail, create and edit, deactivate and reactivate, resend welcome email |
@@ -90,7 +91,10 @@ Table + detail drawer: line chart of achievement % over cycles with target line 
 5. Quick links: KPI definitions, assignments, reviews.
 
 ### 4.2 Assignments (`/manager/assignments`) — FR-19
-Table: employee, course, source, triggering KPI, deadline, status, progress. Row actions: Edit deadline, Toggle mandatory, Swap course, Remove (reason dialog), Reset attempts (when failed). Toolbar: "Assign training" dialog (pick employees, course, deadline, optional KPI). Filters by employee, status, source, KPI, overdue. When the employee has completed the same course before, the row shows "Previously completed on <date>".
+Table: employee, course, source, triggering KPI, deadline, status, progress. The list is every assignment for active people in the manager's department, including the manager. Row actions: Edit deadline, Toggle mandatory, Swap course, Remove (reason dialog), Reset attempts (when failed). Toolbar: "Assign training" dialog (everyone in the department, or search and pick individuals, plus course, due date, and mandatory). The dialog shows how many people the assignment will reach, then assigned and skipped counts. A request for anyone outside the department is rejected. Filters by employee, status, source, KPI, overdue. When the employee has completed the same course before, the row shows "Previously completed on <date>".
+
+### 4.2a Courses (`/manager/courses`)
+Managers use the same catalogue, filters, draft form, and course editor as admins. Links stay on `/manager/courses` and `/manager/kpis`. Admins stay on `/admin/courses`.
 
 ### 4.3 KPIs (`/manager/kpis`)
 Managers can create and edit KPIs and exclusions for their own department. List of department KPIs (status, target, threshold, frequency, linked courses count). Detail page: definition editor, training rule, linked courses (view only), excluded employees, team results. Archive keeps the KPI.
@@ -131,7 +135,10 @@ Admins can create and edit KPIs for every department, archive a KPI, link or unl
 Admins choose a department and an ended cycle, then enter raw values for that department. Drafts do not score until confirmed. Nobody enters a percent.
 
 ### 5.3 Courses (`/admin/courses`)
-Admins can create a draft, edit title, description, category, tags, and duration, add and edit content links and quiz questions, publish, and archive. Publish is refused until the course has content and a valid assessment. Archive keeps existing assignments. Content stays as links. Catalogue table keeps status and department filters, linked KPIs, content count, assessment type, and a problems flag. Detail shows mapped KPIs.
+Admins can create a draft, edit title, description, category, tags, and duration, add and edit content links and quiz questions, publish, and archive. Managers have the same screens on `/manager/courses`. Publish is refused until the course has content and a valid assessment. Archive keeps existing assignments. Content stays as links. Catalogue table keeps status and department filters, linked KPIs, content count, assessment type, and a problems flag. Detail shows mapped KPIs.
+
+### 5.3a Assignments (`/admin/assignments`)
+Admins assign a published course to all active employees, all active managers, or searched individuals. The dialog keeps due date and mandatory, shows how many people a bulk assignment will reach, and then shows assigned and skipped counts.
 
 ### 5.4 Settings (`/admin/settings`)
 Pass mark, overload threshold, default deadline days, reminder days, timezone, welcome email settings, maintenance banner, and feature flags. Each change audited. Sync interval and safety-stop settings are gone.

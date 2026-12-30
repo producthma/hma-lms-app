@@ -15,6 +15,7 @@ export const managerLinks: NavItem[] = [
   { href: "/manager/team", label: "Team", group: "Team" },
   { href: "/manager/kpis", label: "KPIs", group: "Team" },
   { href: "/manager/results", label: "Results", group: "Team" },
+  { href: "/manager/courses", label: "Courses", group: "Team" },
   { href: "/manager/assignments", label: "Assignments", group: "Team" },
   { href: "/manager/reviews", label: "Reviews", group: "Team" },
 ];
