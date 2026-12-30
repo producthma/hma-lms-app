@@ -18,6 +18,7 @@ export function DataTable<T extends { id: string }>({
   emptyDescription,
   error,
   loading = false,
+  compact = false,
 }: {
   caption: string;
   columns: DataTableColumn<T>[];
@@ -26,6 +27,7 @@ export function DataTable<T extends { id: string }>({
   emptyDescription?: string;
   error?: string;
   loading?: boolean;
+  compact?: boolean;
 }) {
   if (loading) {
     return <TableSkeleton columns={columns.length} />;
@@ -42,7 +44,7 @@ export function DataTable<T extends { id: string }>({
   }
   return (
     <div className={`${uiTokens.radius} overflow-x-auto border bg-card shadow-[0_8px_24px_rgba(3,46,47,0.06)]`}>
-      <table className="w-full min-w-[40rem] caption-bottom text-sm tabular-nums">
+      <table className={`w-full caption-bottom text-sm tabular-nums ${compact ? "min-w-0" : "min-w-[40rem]"}`}>
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 z-10 bg-tint">
           <tr className="border-b">

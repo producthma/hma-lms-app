@@ -12,6 +12,7 @@
 - Personal KPI assignments and personal targets, with a month or quarter view on My KPIs, the manager team member page, and the admin user page.
 
 ### Changed
+- KPI edit pages label the definition target as the default for new assignments, and list personal targets so admins and managers can change them there.
 - Managers have a Courses tab on `/manager/courses` with the same catalogue and editor as admins.
 - Admins can assign a course to all employees, all managers, or individuals. Managers assign within their department.
 - The app is the master for departments, users, KPIs, courses, and results.

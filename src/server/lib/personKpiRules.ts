@@ -15,6 +15,19 @@ export function metPersonalTarget(achievementPct: number): boolean {
   return achievementPct >= 100;
 }
 
+export function canEditPersonKpis(
+  actor: PersonKpiActor,
+  person: { id: string; managerId: string | null; role: Role; departmentId: string | null },
+): boolean {
+  if (person.role === "ADMIN" || !person.departmentId) {
+    return false;
+  }
+  if (actor.role === "ADMIN") {
+    return true;
+  }
+  return actor.role === "MANAGER" && person.managerId === actor.id && person.id !== actor.id;
+}
+
 export function assertCanEditPersonKpis(
   actor: PersonKpiActor,
   person: { id: string; managerId: string | null; role: Role; departmentId: string | null },
@@ -22,10 +35,7 @@ export function assertCanEditPersonKpis(
   if (person.role === "ADMIN" || !person.departmentId) {
     throw new AppError("BUSINESS_RULE", "Admin accounts have no personal KPIs");
   }
-  if (actor.role === "ADMIN") {
-    return;
-  }
-  if (actor.role === "MANAGER" && person.managerId === actor.id && person.id !== actor.id) {
+  if (canEditPersonKpis(actor, person)) {
     return;
   }
   throw new AppError("FORBIDDEN", "You can set KPIs only for people on your team");

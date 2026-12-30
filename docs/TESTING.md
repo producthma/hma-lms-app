@@ -51,6 +51,7 @@ Every row in `docs/edge-cases.md` with status **Covered** or **Default** must ha
 - No personal assignment, inactive employee, archived KPI → no trigger.
 - A correction that meets the target removes an unstarted auto course for that month. A started or finished course stays.
 - Backfill creates assignments from department KPIs minus exclusions, with personal target equal to the KPI target. Changing a personal target does not rewrite old scores.
+- Personal-target edits: admin can change anyone, an own-team manager can change a report, another team's manager gets 403, and an employee gets 403. Bulk "set everyone's target" reports the change count, a manager bulk change stays on their team, and each change writes `KPI_PERSON_TARGET_UPDATED` with old and new values.
 
 ### Assessments
 - Assessment locked until all content viewed.

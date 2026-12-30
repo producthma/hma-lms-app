@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
+import { KpiAssignmentTargets } from "@/components/kpis/kpi-assignment-targets";
 import { KpiEditor } from "@/components/kpis/kpi-forms";
 import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
@@ -63,32 +64,24 @@ export default async function ManagerKpiDetailPage({
           scoreCount: kpi.scoreCount,
         }}
       />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <SectionHeading>Linked courses</SectionHeading>
-          <p className="mb-2 text-sm text-muted-foreground">Course links are maintained by an admin.</p>
-          {kpi.courses.length === 0 ? (
-            <EmptyState title="No linked courses" description="No courses are linked to this KPI." />
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {kpi.courses.map((course) => (
-                <li key={course.id} className="flex flex-wrap items-center gap-2">
-                  <span>{course.title}</span>
-                  <span className="text-muted-foreground">({course.courseCode})</span>
-                  <StatusBadge status={course.status} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card>
-          <SectionHeading>Personal assignments</SectionHeading>
-          <EmptyState
-            title="Assign KPIs on the person's page"
-            description="Open a team member to add or remove a KPI and set their personal target. New hires are not assigned automatically."
-          />
-        </Card>
-      </div>
+      <Card>
+        <SectionHeading>Linked courses</SectionHeading>
+        <p className="mb-2 text-sm text-muted-foreground">Course links are maintained by an admin.</p>
+        {kpi.courses.length === 0 ? (
+          <EmptyState title="No linked courses" description="No courses are linked to this KPI." />
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {kpi.courses.map((course) => (
+              <li key={course.id} className="flex flex-wrap items-center gap-2">
+                <span>{course.title}</span>
+                <span className="text-muted-foreground">({course.courseCode})</span>
+                <StatusBadge status={course.status} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <KpiAssignmentTargets kpiId={kpi.id} unit={kpi.unit} assignments={kpi.assignments} bulkScope="team" />
       <div className="space-y-3">
         <SectionHeading>Team results</SectionHeading>
         <DataTable

@@ -45,7 +45,8 @@ Every handler: authenticate → Zod-validate → call service → return envelop
 | DELETE | `/kpis/:id/exclusions/:userId` | M A | Refused. Personal assignments replaced exclusions. |
 | GET | `/users/:id/kpis` | self, M(team), A | Personal assignments and month/quarter history |
 | POST | `/users/:id/kpis` | M(team, not self) A | `{kpiId, personalTarget?}`. Default target is `Kpi.target`. |
-| PATCH | `/users/:id/kpis/:kpiId` | M(team, not self) A | `{personalTarget}`. Does not rewrite past scores. |
+| PATCH | `/users/:id/kpis/:kpiId` | M(team, not self) A | `{personalTarget}`. Does not rewrite past scores. No reason is required. Writes `KPI_PERSON_TARGET_UPDATED` with old and new values. |
+| PATCH | `/kpis/:id/personal-targets` | M(own department) A | `{personalTarget}`. Sets personal targets in one transaction. An admin changes everyone assigned this KPI. A manager changes only their own team. Returns `{changed}`. Does not rewrite past scores. |
 | DELETE | `/users/:id/kpis/:kpiId` | M(team, not self) A | Ends the assignment. Scores stay. |
 
 ## 4. Scores (calculated from the raw result)
