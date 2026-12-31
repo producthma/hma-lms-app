@@ -56,10 +56,10 @@ Every handler: authenticate → Zod-validate → call service → return envelop
 | GET | `/scores` | self, M(team), A | Filters `userId, kpiId, cycleKey, from, to, departmentId` |
 | GET | `/results` | M A | Cycle grid of raw values, drafts, and confirmed scores |
 | POST | `/results` | M A | Save a draft or confirm one raw result. Confirm calculates achievement and status. Correcting a confirmed score needs `reason`. |
-| POST | `/results/reason` | M A | Save the employee-visible reason for a confirmed score. Drafts cannot take a reason. A saved reason cannot be replaced from this endpoint. |
+| POST | `/results/reason` | M A | Save the employee-visible reason for a confirmed score. Drafts cannot take a reason. A saved reason cannot be replaced from this endpoint. An earlier `SCORE_CORRECTED` reason also counts as already saved. |
 | POST | `/results/grid` | M A | Save or confirm a department cycle grid. Each changed confirmed cell needs its own `reason`. |
 | GET | `/scores/grid` | M A | Query `cycleKey, departmentId?`; read-only team × KPI grid for the heatmap (latest status + achievement %) |
-| GET | `/scores/history` | self, M(team), A | Query `userId, kpiId`; series with target/threshold snapshots and the confirmed reason. An employee gets 403 for anyone else's history. Draft notes are not returned. |
+| GET | `/scores/history` | self, M(team), A | Query `userId, kpiId`; series with target/threshold snapshots and the confirmed reason. The reason is the score note, or the latest earlier correction reason when the note is empty. An employee gets 403 for anyone else's history. Draft notes are not returned. |
 
 There is **no** endpoint to create, edit or import scores.
 

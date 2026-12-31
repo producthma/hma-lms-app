@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { openReasonBoxes, reasonPreview, reasonProgress, savedReason } from "@/server/lib/scoreReasons";
+import { parseBackfillArgs, planReasonBackfill } from "@/server/lib/backfillReasons";
+import {
+  latestCorrectionReasons,
+  openReasonBoxes,
+  reasonPreview,
+  reasonProgress,
+  resolvedScoreReason,
+  savedReason,
+} from "@/server/lib/scoreReasons";
 
 describe("score reason boxes", () => {
   it("hides a box once a reason is saved and keeps boxes without a reason open", () => {
@@ -41,4 +49,41 @@ describe("score reason boxes", () => {
     expect(reasonPreview(long).truncated).toBe(true);
     expect(reasonPreview(long).text.endsWith("…")).toBe(true);
   });
+
+  it("counts an old correction reason and prefers the score note when both exist", () => {
+    expect(resolvedScoreReason(null, "Recounted calls")).toBe("Recounted calls");
+    expect(resolvedScoreReason("Missed the weekly target", null)).toBe("Missed the weekly target");
+    expect(resolvedScoreReason("Saved on the score", "Older correction")).toBe("Saved on the score");
+    expect(resolvedScoreReason("  ", "  ")).toBeNull();
+    const latest = latestCorrectionReasons([
+      { entityId: "score-1", reason: "First correction", createdAt: new Date("2026-12-01T00:00:00Z") },
+      { entityId: "score-1", reason: "Latest correction", createdAt: new Date("2026-12-20T00:00:00Z") },
+    ]);
+    expect(latest.get("score-1")).toBe("Latest correction");
+  });
+
+  it("plans a backfill that copies old reasons and never overwrites a saved note", () => {
+    expect(parseBackfillArgs([])).toEqual({ apply: false });
+    expect(parseBackfillArgs(["--apply"])).toEqual({ apply: true });
+    const plan = planReasonBackfill(
+      [
+        { id: "old", note: null },
+        { id: "kept", note: "Already on the score" },
+        { id: "blank", note: "  " },
+        { id: "none", note: null },
+      ],
+      [
+        { entityId: "old", reason: "Recounted", createdAt: new Date("2026-12-10T00:00:00Z") },
+        { entityId: "kept", reason: "Should not replace", createdAt: new Date("2026-12-10T00:00:00Z") },
+        { entityId: "blank", reason: "Filled from correction", createdAt: new Date("2026-12-10T00:00:00Z") },
+      ],
+    );
+    expect(plan.copy).toEqual([
+      { scoreId: "old", reason: "Recounted" },
+      { scoreId: "blank", reason: "Filled from correction" },
+    ]);
+    expect(plan.skippedHasNote).toBe(1);
+    expect(plan.skippedNoCorrection).toBe(1);
+  });
 });
+

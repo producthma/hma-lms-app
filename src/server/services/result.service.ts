@@ -11,10 +11,11 @@ import {
   assertRawValue,
   assertResultInScope,
 } from "@/server/lib/resultRules";
-import { savedReason } from "@/server/lib/scoreReasons";
+import { resolvedScoreReason, savedReason } from "@/server/lib/scoreReasons";
 import { scoreResult } from "@/server/lib/scoring";
 import { getTimezone } from "@/server/lib/settings";
 import { writeAudit } from "@/server/services/audit.service";
+import { correctionReasonsForScores } from "@/server/services/scoreReason.service";
 import { runAutoAssign } from "@/server/services/autoAssign.service";
 import { recomputeImpact } from "@/server/services/impact.service";
 import { deliverEmail, notify } from "@/server/services/notification.service";
@@ -81,6 +82,7 @@ export async function getResultGrid(actor: Actor, input: { departmentId?: string
     }),
   ]);
   const assigned = new Map(assignments.map((row) => [`${row.kpiId}:${row.userId}`, Number(row.personalTarget)]));
+  const correctionReasons = await correctionReasonsForScores(scores.map((score) => score.id));
   return {
     departmentId,
     cycleKey,
@@ -99,7 +101,7 @@ export async function getResultGrid(actor: Actor, input: { departmentId?: string
                 value: Number(score.value),
                 achievementPct: Number(score.achievementPct),
                 status: score.status,
-                reason: savedReason(score.note),
+                reason: resolvedScoreReason(score.note, correctionReasons.get(score.id)),
               }
             : null,
           draft: draft ? { value: Number(draft.value), note: draft.note } : null,
@@ -320,7 +322,8 @@ export async function saveScoreReason(actor: Actor, input: ScoreReasonInput) {
     if (!score) {
       throw new AppError("BUSINESS_RULE", "Confirm the score before adding a reason");
     }
-    if (savedReason(score.note)) {
+    const correctionReasons = await correctionReasonsForScores([score.id]);
+    if (resolvedScoreReason(score.note, correctionReasons.get(score.id))) {
       throw new AppError("BUSINESS_RULE", "This reason is already saved");
     }
     const saved = await tx.kpiScore.update({

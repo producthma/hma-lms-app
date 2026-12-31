@@ -3,8 +3,9 @@ import type { Prisma } from "@prisma/client";
 import type { Actor } from "@/server/auth/actor";
 import { AppError } from "@/server/lib/errors";
 import { prisma } from "@/server/lib/db";
-import { savedReason } from "@/server/lib/scoreReasons";
+import { resolvedScoreReason } from "@/server/lib/scoreReasons";
 import { canViewUser } from "@/server/policies/access";
+import { correctionReasonsForScores } from "@/server/services/scoreReason.service";
 
 export async function listScores(
   actor: Actor,
@@ -33,6 +34,7 @@ export async function scoreHistory(actor: Actor, userId: string, kpiId: string) 
     where: { userId, kpiId },
     orderBy: { cycleStart: "asc" },
   });
+  const correctionReasons = await correctionReasonsForScores(scores.map((score) => score.id));
   return scores.map((score) => ({
     cycleKey: score.cycleKey,
     value: Number(score.value),
@@ -40,7 +42,7 @@ export async function scoreHistory(actor: Actor, userId: string, kpiId: string) 
     thresholdPct: score.thresholdAtTime,
     achievementPct: Number(score.achievementPct),
     status: score.status,
-    reason: savedReason(score.note),
+    reason: resolvedScoreReason(score.note, correctionReasons.get(score.id)),
   }));
 }
 

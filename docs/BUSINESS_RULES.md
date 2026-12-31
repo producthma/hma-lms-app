@@ -60,7 +60,7 @@ When a result is confirmed:
 4. **Existing score, value changed:** a reason is required. Keep the stored snapshot, recompute `achievementPct` and `status` with it, write `AuditLog` `SCORE_CORRECTED` (before/after and reason). The employee-visible score reason stays on the score.
 5. Run **auto-assignment** (§5) and **impact update** (§9) for this user + KPI.
 6. Notify the employee that the result was recorded or corrected.
-7. **Score reason after confirm:** after a score is confirmed, a manager or admin can save one reason for that score. The reason is stored on the confirmed score, is visible to the employee, and cannot be edited from the results screen. Draft notes are never shown as reasons.
+7. **Score reason after confirm:** after a score is confirmed, a manager or admin can save one reason for that score. The reason is stored on the confirmed score, is visible to the employee, and cannot be edited from the results screen. A confirmed score also counts as having a reason when an earlier correction stored one on `AuditLog` `SCORE_CORRECTED`. If both exist, the score note is shown once. Draft notes are never shown as reasons.
 
 Employees see their scores as soon as a result is confirmed. A correction keeps the score id and snapshot, recomputes achievement and status from that snapshot, re-runs auto-assignment without duplicating an assignment, recomputes impact, and notifies the employee. Historical cycles still follow the existing staleness guard, so confirming an old cycle does not assign training again.
 

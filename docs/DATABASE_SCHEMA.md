@@ -197,7 +197,7 @@ model KpiScore {
   directionAtTime  KpiDirection
   achievementPct   Decimal     @db.Decimal(7, 2)
   status           ScoreStatus
-  note             String?
+  note             String?                         // employee-visible score reason; earlier reasons may still live on SCORE_CORRECTED
   syncRunId        String?                         // sync run that last created/changed this score
   syncRun          SyncRun?    @relation(fields: [syncRunId], references: [id])
   createdAt        DateTime    @default(now())
