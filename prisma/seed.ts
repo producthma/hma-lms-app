@@ -98,6 +98,20 @@ async function main(): Promise<void> {
       status: "ACTIVE",
     },
   });
+  const meetings = await prisma.kpi.upsert({
+    where: { departmentId_name: { departmentId: sales.id, name: "Meetings" } },
+    update: {},
+    create: {
+      departmentId: sales.id,
+      name: "Meetings",
+      unit: "count",
+      direction: "HIGHER_IS_BETTER",
+      target: 20,
+      thresholdPct: 80,
+      frequency: "MONTHLY",
+      status: "ACTIVE",
+    },
+  });
 
   const courses: {
     courseCode: string;
@@ -322,6 +336,15 @@ async function main(): Promise<void> {
       create: { kpiId: calls.id, userId: person.id, personalTarget: 100 },
     });
   }
+  const salesEmployeeForMeetings = await prisma.user.findUniqueOrThrow({
+    where: { email: "sales.employee@example.com" },
+    select: { id: true },
+  });
+  await prisma.kpiAssignment.upsert({
+    where: { kpiId_userId: { kpiId: meetings.id, userId: salesEmployeeForMeetings.id } },
+    update: {},
+    create: { kpiId: meetings.id, userId: salesEmployeeForMeetings.id, personalTarget: 20 },
+  });
 
   const salesEmployee = await prisma.user.findUniqueOrThrow({
     where: { email: "sales.employee@example.com" },
@@ -346,6 +369,45 @@ async function main(): Promise<void> {
       status: "AT_RISK",
     },
   });
+  const meetingsScore = await prisma.kpiScore.upsert({
+    where: { kpiId_userId_cycleKey: { kpiId: meetings.id, userId: salesEmployee.id, cycleKey: "2026-11" } },
+    update: { note: null, value: 12, achievementPct: 60, status: "CRITICAL" },
+    create: {
+      kpiId: meetings.id,
+      userId: salesEmployee.id,
+      departmentId: sales.id,
+      cycleKey: "2026-11",
+      cycleStart: november.cycleStart,
+      cycleEnd: november.cycleEnd,
+      value: 12,
+      targetAtTime: 20,
+      thresholdAtTime: 80,
+      directionAtTime: "HIGHER_IS_BETTER",
+      achievementPct: 60,
+      status: "CRITICAL",
+    },
+  });
+  const existingOldReason = await prisma.auditLog.findFirst({
+    where: {
+      action: "SCORE_CORRECTED",
+      entityType: "KpiScore",
+      entityId: meetingsScore.id,
+      reason: "Recounted the November meetings",
+    },
+    select: { id: true },
+  });
+  if (!existingOldReason) {
+    await prisma.auditLog.create({
+      data: {
+        action: "SCORE_CORRECTED",
+        entityType: "KpiScore",
+        entityId: meetingsScore.id,
+        reason: "Recounted the November meetings",
+        before: { value: 10, status: "CRITICAL" },
+        after: { value: 12, status: "CRITICAL" },
+      },
+    });
+  }
 
   for (const courseCode of ["CS-101", "CS-108"]) {
     const courseId = courseIds.get(courseCode);

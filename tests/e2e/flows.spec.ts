@@ -118,8 +118,9 @@ test.describe("sheet to training", () => {
     await page.goto("/manager/results");
     await expect(page.getByRole("button", { name: /save drafts/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /confirm results/i })).toBeVisible();
-    await expect(page.getByRole("main").getByText(/reasons added/i).first()).toBeVisible();
+    await expect(page.getByRole("main").getByText("1 of 2 reasons added").first()).toBeVisible();
     await expect(page.getByRole("main").getByText("Visible to the employee.").first()).toBeVisible();
+    await expect(page.getByRole("main").getByLabel(/riley sales · meetings/i)).toHaveCount(0);
     await expect(page.getByText("No result", { exact: true })).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/manager");
@@ -176,10 +177,11 @@ test.describe("sheet to training", () => {
   test("saved score reasons close on the results page and show on the employee KPI", async ({ page }) => {
     await signIn(page, "sales.manager@example.com");
     await page.goto("/manager/results");
-    await expect(page.getByRole("main").getByText("0 of 1 reasons added").first()).toBeVisible();
+    await expect(page.getByRole("main").getByText("1 of 2 reasons added").first()).toBeVisible();
+    await expect(page.getByRole("main").getByLabel(/riley sales · meetings/i)).toHaveCount(0);
     await page.getByRole("main").getByLabel(/riley sales · calls/i).first().fill("Missed the weekly call target");
     await page.getByRole("main").getByRole("button", { name: /save reason/i }).first().click();
-    await expect(page.getByRole("main").getByText("1 of 1 reasons added").first()).toBeVisible();
+    await expect(page.getByRole("main").getByText("2 of 2 reasons added").first()).toBeVisible();
     await expect(page.getByRole("main").getByText("All reasons added").first()).toBeVisible();
     await expect(page.getByRole("main").getByRole("button", { name: /save reason/i })).toHaveCount(0);
     await page.getByRole("button", { name: /sign out/i }).click();
@@ -188,6 +190,9 @@ test.describe("sheet to training", () => {
     await page.goto("/kpis");
     await page.getByRole("link", { name: /calls/i }).first().click();
     await expect(page.getByText("Missed the weekly call target")).toBeVisible();
+    await page.goto("/kpis");
+    await page.getByRole("link", { name: /meetings/i }).first().click();
+    await expect(page.getByText("Recounted the November meetings")).toBeVisible();
   });
 
   test("employee My KPIs and manager person page show monthly tracking", async ({ page }) => {
@@ -206,10 +211,10 @@ test.describe("sheet to training", () => {
     await page.goto("/manager/team");
     await page.getByRole("link", { name: /riley sales/i }).click();
     await expect(page.getByRole("heading", { name: /assign a kpi/i })).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: /personal target/i })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: /personal target/i }).first()).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole("heading", { name: /assign a kpi/i })).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: /^month$/i })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: /^month$/i }).first()).toBeVisible();
   });
 
   test("manager can open team assignments and reviews", async ({ page }) => {

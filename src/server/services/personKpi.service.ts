@@ -11,8 +11,9 @@ import {
   canViewPersonKpis,
   metPersonalTarget,
 } from "@/server/lib/personKpiRules";
-import { savedReason } from "@/server/lib/scoreReasons";
+import { resolvedScoreReason } from "@/server/lib/scoreReasons";
 import { writeAudit } from "@/server/services/audit.service";
+import { correctionReasonsForScores } from "@/server/services/scoreReason.service";
 
 export async function getPersonKpiBoard(actor: Actor, userId: string) {
   const person = await prisma.user.findUnique({
@@ -63,6 +64,7 @@ export async function getPersonKpiBoard(actor: Actor, userId: string) {
 
   const active = assignments.filter((row) => row.status === "ACTIVE" && row.kpi.status === "ACTIVE");
   const assignedIds = new Set(active.map((row) => row.kpiId));
+  const correctionReasons = await correctionReasonsForScores(scores.map((score) => score.id));
   return {
     person: { id: person.id, name: person.name, departmentId: person.departmentId },
     canEdit,
@@ -88,7 +90,7 @@ export async function getPersonKpiBoard(actor: Actor, userId: string) {
           achievementPct: Number(score.achievementPct),
           status: score.status,
           met: metPersonalTarget(Number(score.achievementPct)),
-          reason: savedReason(score.note),
+          reason: resolvedScoreReason(score.note, correctionReasons.get(score.id)),
         })),
       };
     }),

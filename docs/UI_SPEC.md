@@ -66,7 +66,7 @@ Widgets (top to bottom):
 Empty states: no KPIs yet ("Your manager has not recorded scores"), no training.
 
 ### 3.2 My KPIs (`/kpis`)
-KPI detail (`/kpis/[id]`): line chart of achievement % over cycles with target line (100%) and threshold line; table of cycle, value, personal target, achievement, Met or Not met, status, and the saved reason. A long reason has Read more. Months with no reason show nothing. Draft reasons are not shown.
+KPI detail (`/kpis/[id]`): line chart of achievement % over cycles with target line (100%) and threshold line; table of cycle, value, personal target, achievement, Met or Not met, status, and the saved reason. The reason is the score note, or an earlier correction reason when the note is empty. A long reason has Read more. Months with no reason show nothing. Draft reasons are not shown.
 
 ### 3.3 Course player (`/training/[assignmentId]`)
 - Header: course title, deadline badge, status, progress bar.
@@ -103,7 +103,7 @@ Managers can create and edit KPIs for their own department. List of department K
 Managers see calculated results on the heatmap, per-employee KPI history, and a "No result yet for this cycle" state. Result entry is on `/manager/results`.
 
 ### 4.4a Results (`/manager/results`)
-Managers enter a raw value for their own team, for one ended cycle. The grid covers the team at once, with KPIs as rows by default and a Rows: KPIs / People toggle. Each cell is a compact input with the unit as a suffix. Save drafts and Confirm results stay in a sticky bar. Save drafts does not score or assign. Confirm calculates achievement and status. After confirm, each score without a saved reason has a reason box and the text "Visible to the employee." A saved box disappears. The page shows "x of y reasons added", then "All reasons added" when every box is filled. A correction keeps the score snapshot and still asks for a correction reason when the confirmed value changes.
+Managers enter a raw value for their own team, for one ended cycle. The grid covers the team at once, with KPIs as rows by default and a Rows: KPIs / People toggle. Each cell is a compact input with the unit as a suffix. Save drafts and Confirm results stay in a sticky bar. Save drafts does not score or assign. Confirm calculates achievement and status. After confirm, each score without a saved reason has a reason box and the text "Visible to the employee." A saved box disappears. A score counts as saved when it has a score note or an earlier correction reason. The page shows "x of y reasons added", then "All reasons added" when every box is filled. A correction keeps the score snapshot and still asks for a correction reason when the confirmed value changes.
 
 ### 4.5 Reviews (`/manager/reviews`)
 Queue of submissions: employee, course, submitted at. Detail: text, file download, score input (0 to 100), feedback, Submit grade (shows pass/fail preview vs pass mark).
