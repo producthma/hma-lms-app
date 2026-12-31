@@ -12,6 +12,10 @@ export const createCourseSchema = z.object({
   durationMinutes: z.number().int().nullable().optional(),
 });
 
+export const deleteCourseSchema = z.object({
+  courseCode: z.string().trim().min(1).max(40),
+});
+
 export const updateCourseSchema = z.object({
   title: z.string().trim().min(1).max(160).optional(),
   description: z.string().trim().max(2000).nullable().optional(),
@@ -65,6 +69,7 @@ export const updateCourseQuestionSchema = z.object({
 
 export type CreateCourseInput = z.infer<typeof createCourseSchema>;
 export type UpdateCourseInput = z.infer<typeof updateCourseSchema>;
+export type DeleteCourseInput = z.infer<typeof deleteCourseSchema>;
 export type CourseContentInput = z.infer<typeof courseContentSchema>;
 export type UpdateCourseContentInput = z.infer<typeof updateCourseContentSchema>;
 export type CourseAssessmentInput = z.infer<typeof courseAssessmentSchema>;

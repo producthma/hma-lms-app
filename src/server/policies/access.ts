@@ -53,6 +53,16 @@ export function assertAdmin(actor: Actor): void {
   }
 }
 
+export function canDeleteCourses(actor: Actor): boolean {
+  return actor.role === "ADMIN";
+}
+
+export function assertCanDeleteCourses(actor: Actor): void {
+  if (!canDeleteCourses(actor)) {
+    throw new AppError("FORBIDDEN", "Only an admin can delete a course");
+  }
+}
+
 export function assertCanViewUser(
   actor: Actor,
   target: { id: string; managerId: string | null },

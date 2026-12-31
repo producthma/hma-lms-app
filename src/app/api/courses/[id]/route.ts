@@ -1,8 +1,8 @@
-import { updateCourseSchema } from "@/schemas/courses";
+import { deleteCourseSchema, updateCourseSchema } from "@/schemas/courses";
 import { requireUser } from "@/server/auth/currentUser";
 import { handle, ok } from "@/server/lib/response";
 import { getCatalogueCourse } from "@/server/services/catalogue.service";
-import { getEditableCourse, updateCourse } from "@/server/services/course.service";
+import { deleteCourse, getEditableCourse, updateCourse } from "@/server/services/course.service";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -20,4 +20,11 @@ export const PATCH = handle<Context>(async (request, context) => {
   const { id } = await context.params;
   const body = updateCourseSchema.parse(await request.json());
   return ok(await updateCourse(actor, id, body));
+});
+
+export const DELETE = handle<Context>(async (request, context) => {
+  const actor = await requireUser();
+  const { id } = await context.params;
+  const body = deleteCourseSchema.parse(await request.json().catch(() => ({})));
+  return ok(await deleteCourse(actor, id, body));
 });

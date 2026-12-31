@@ -73,6 +73,7 @@ There is **no** endpoint to create, edit or import scores.
 | POST | `/courses` | M A | Create a draft course |
 | GET | `/courses/:id` | M A | Contents, assessment, mapped KPIs |
 | PATCH | `/courses/:id` | M A | Edit details, publish, archive, or restore. Publish needs content and a valid assessment. Archive keeps the id and assignments. |
+| DELETE | `/courses/:id` | A | Permanently delete an unused course. Body `{courseCode}` must match. Managers and employees get 403. Refused with `COURSE_IN_USE` when any assignment has been started. |
 | POST | `/courses/:id/contents` | M A | Add a content link |
 | PATCH | `/courses/:id/contents/:contentId` | M A | Edit, reorder, or deactivate a content link. The content id stays the same. |
 | PATCH | `/courses/:id/assessment` | M A | Create or edit the quiz or submission assessment |
@@ -138,4 +139,4 @@ Course content items are **links**; there is no content upload or file-serving e
 ] }
 ```
 
-**Common `BUSINESS_RULE` detail codes** (use these exact strings): `ASSIGNMENT_ALREADY_ACTIVE`, `ASSESSMENT_LOCKED`, `NO_ATTEMPTS_LEFT`, `ATTEMPT_IN_PROGRESS`, `ATTEMPT_EXPIRED`, `ASSIGNMENT_NOT_ACTIVE`. Historical sync issue codes stay on existing `SyncIssue` rows.
+**Common `BUSINESS_RULE` detail codes** (use these exact strings): `ASSIGNMENT_ALREADY_ACTIVE`, `ASSESSMENT_LOCKED`, `NO_ATTEMPTS_LEFT`, `ATTEMPT_IN_PROGRESS`, `ATTEMPT_EXPIRED`, `ASSIGNMENT_NOT_ACTIVE`, `COURSE_IN_USE`. Historical sync issue codes stay on existing `SyncIssue` rows.

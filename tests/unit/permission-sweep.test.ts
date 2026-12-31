@@ -56,6 +56,7 @@ describe("permission sweep", () => {
     expect(readFileSync(path.join(apiRoot, "kpis/[id]/route.ts"), "utf8")).toContain("export const PATCH");
     expect(readFileSync(path.join(apiRoot, "courses/route.ts"), "utf8")).toContain("export const POST");
     expect(readFileSync(path.join(apiRoot, "courses/[id]/route.ts"), "utf8")).toContain("export const PATCH");
+    expect(readFileSync(path.join(apiRoot, "courses/[id]/route.ts"), "utf8")).toContain("export const DELETE");
     expect(readFileSync(path.join(apiRoot, "results/route.ts"), "utf8")).toContain("export const POST");
     expect(readFileSync(path.join(apiRoot, "results/grid/route.ts"), "utf8")).toContain("export const POST");
     expect(readFileSync(path.join(apiRoot, "scores/route.ts"), "utf8")).not.toMatch(/export const (POST|PUT|PATCH|DELETE)/);

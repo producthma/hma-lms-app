@@ -7,6 +7,7 @@ import {
   publishBlockers,
   questionUsedByAttempt,
 } from "@/server/lib/courseWriteRules";
+import { assertCanDeleteCourses } from "@/server/policies/access";
 
 const admin = { id: "a1", role: "ADMIN" as const, departmentId: null };
 const manager = { id: "m1", role: "MANAGER" as const, departmentId: "sales" };
@@ -17,6 +18,8 @@ describe("course write rules", () => {
     expect(() => assertCanEditCourses(admin)).not.toThrow();
     expect(() => assertCanEditCourses(manager)).not.toThrow();
     expect(() => assertCanEditCourses(employee)).toThrow(/admin or manager/);
+    expect(() => assertCanDeleteCourses(manager)).toThrow(/admin/);
+    expect(() => assertCanDeleteCourses(admin)).not.toThrow();
   });
 
   it("keeps content as http links", () => {
