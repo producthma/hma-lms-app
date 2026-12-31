@@ -322,7 +322,7 @@ export async function saveScoreReason(actor: Actor, input: ScoreReasonInput) {
     if (!score) {
       throw new AppError("BUSINESS_RULE", "Confirm the score before adding a reason");
     }
-    const correctionReasons = await correctionReasonsForScores([score.id]);
+    const correctionReasons = await correctionReasonsForScores([score.id], tx);
     if (resolvedScoreReason(score.note, correctionReasons.get(score.id))) {
       throw new AppError("BUSINESS_RULE", "This reason is already saved");
     }
