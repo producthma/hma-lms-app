@@ -6,6 +6,8 @@ import { AppError } from "@/server/lib/errors";
 import { tokenRejectionReason, welcomeSendDelayMs } from "@/server/lib/tokens";
 import {
   assertActiveUser,
+  assertAdmin,
+  canAccessAdmin,
   canManageLearner,
   canViewUser,
   userListWhere,
@@ -50,6 +52,18 @@ describe("route protection", () => {
   it("admin can open /admin and a manager can open /manager", () => {
     expect(routeDecision({ pathname: "/admin/users", role: "ADMIN" })).toBe("allow");
     expect(routeDecision({ pathname: "/manager", role: "MANAGER" })).toBe("allow");
+  });
+
+  it("only an admin can send a test email", () => {
+    expect(canAccessAdmin(admin)).toBe(true);
+    expect(canAccessAdmin(managerA)).toBe(false);
+    expect(canAccessAdmin(employee)).toBe(false);
+    expect(() => assertAdmin(managerA)).toThrow(AppError);
+    expect(() => assertAdmin(employee)).toThrow(AppError);
+    expect(() => assertAdmin(admin)).not.toThrow();
+    expect(routeDecision({ pathname: "/admin/settings", role: "ADMIN" })).toBe("allow");
+    expect(routeDecision({ pathname: "/admin/settings", role: "MANAGER" })).toBe("forbidden");
+    expect(routeDecision({ pathname: "/admin/settings", role: "EMPLOYEE" })).toBe("forbidden");
   });
 
   it("signed-out visitors are sent to login", () => {

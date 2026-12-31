@@ -13,7 +13,7 @@
 | Charts | Recharts | |
 | Forms | React Hook Form + Zod resolver | |
 | Data fetching | TanStack Query on client; server components for first load | |
-| Email | Nodemailer (SMTP) behind a `Mailer` interface | Console transport in dev |
+| Email | Nodemailer (SMTP) behind a `Mailer` interface | Console transport in dev. Port 465 uses TLS; port 587 uses STARTTLS. Admin test email can use SMTP in staging |
 | Google Sheets | Removed | Sheet sync code and Google Sheet environment variables are gone |
 | File storage | `StorageProvider` interface: local disk (dev), S3-compatible (prod) | **Only for employee submission files**; course content is links |
 | Scheduled jobs | Authenticated route `/api/cron/daily` triggered by platform cron | Secret in `CRON_SECRET` |
@@ -132,7 +132,7 @@ APP_TIMEZONE=Asia/Kolkata
 APP_ENV=local                   # local | staging | production (staging never emails real users)
 APP_VERSION=
 CRON_SECRET=
-SMTP_HOST= SMTP_PORT= SMTP_USER= SMTP_PASS= SMTP_FROM=
+SMTP_HOST= SMTP_PORT= SMTP_USER= SMTP_PASS= SMTP_FROM=   # 465 = TLS, 587 = STARTTLS
 STORAGE_DRIVER=local            # local | s3 (submission files only)
 STORAGE_LOCAL_DIR=./uploads
 S3_ENDPOINT= S3_REGION= S3_BUCKET= S3_ACCESS_KEY= S3_SECRET_KEY=

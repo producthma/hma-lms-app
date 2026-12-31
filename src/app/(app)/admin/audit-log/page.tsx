@@ -62,6 +62,7 @@ const actions = [
   "USER_EMAIL_CHANGED",
   "ROLE_CHANGED",
   "SETTING_CHANGED",
+  "EMAIL_TEST",
   "SYNC_RUN",
   "SYNC_FORCED",
 ];

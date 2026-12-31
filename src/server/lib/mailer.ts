@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import type SMTPTransport from "nodemailer/lib/smtp-transport";
 
 export type EmailMessage = {
   to: string;
@@ -19,15 +20,28 @@ const consoleMailer: Mailer = {
   },
 };
 
-function smtpMailer(env: MailEnv): Mailer {
-  const port = Number(env.SMTP_PORT || "587");
-  const transport = nodemailer.createTransport({
+export function smtpPort(env: MailEnv): number {
+  const parsed = Number(env.SMTP_PORT || "587");
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 587;
+}
+
+/** Port 465 uses implicit TLS. Other ports, including 587, use STARTTLS. */
+export function smtpTransportOptions(env: MailEnv): SMTPTransport.Options {
+  const port = smtpPort(env);
+  const secure = port === 465;
+  return {
     host: env.SMTP_HOST,
     port,
+    secure,
+    requireTLS: !secure,
     auth: env.SMTP_USER
       ? { user: env.SMTP_USER, pass: env.SMTP_PASS }
       : undefined,
-  });
+  };
+}
+
+function smtpMailer(env: MailEnv): Mailer {
+  const transport = nodemailer.createTransport(smtpTransportOptions(env));
   return {
     async send(message) {
       await transport.sendMail({
@@ -64,6 +78,21 @@ export function createMailer(env: MailEnv = process.env): Mailer {
   };
 }
 
+/**
+ * Admin test sends use SMTP in every environment when SMTP_HOST is set.
+ * They skip the staging allow-list so the typed address can receive the message.
+ */
+export function createTestMailer(env: MailEnv = process.env): Mailer {
+  if (!env.SMTP_HOST) {
+    return {
+      async send() {
+        throw new Error("SMTP is not configured");
+      },
+    };
+  }
+  return smtpMailer(env);
+}
+
 export function canSendEmail(to: string, env: MailEnv = process.env): boolean {
   if (env.APP_ENV === "production") {
     return true;
@@ -76,6 +105,20 @@ export function canSendEmail(to: string, env: MailEnv = process.env): boolean {
     return env.APP_ENV !== "staging";
   }
   return allow.includes(to.trim().toLowerCase());
+}
+
+export function sanitizeMailError(
+  error: unknown,
+  env: MailEnv = process.env,
+): string {
+  const raw = error instanceof Error ? error.message : "Email failed";
+  let message = raw.trim() || "Email failed";
+  for (const secret of [env.SMTP_PASS, env.SMTP_USER]) {
+    if (secret) {
+      message = message.split(secret).join("[redacted]");
+    }
+  }
+  return message;
 }
 
 export const mailer = createMailer();

@@ -120,6 +120,12 @@ describe("credentials and welcome mail", () => {
     await requestPasswordReset("pending@example.com");
 
     expect(mailer.send).toHaveBeenCalledOnce();
+    expect(mailer.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "pending@example.com",
+        text: expect.stringContaining("http://localhost:3000/reset-password?token="),
+      }),
+    );
     expect(prisma.passwordResetToken.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ purpose: "RESET", userId: "pending" }),
@@ -139,6 +145,12 @@ describe("credentials and welcome mail", () => {
     await resendWelcome(admin, "pending");
 
     expect(mailer.send).toHaveBeenCalledOnce();
+    expect(mailer.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "pending@example.com",
+        text: expect.stringContaining("http://localhost:3000/reset-password?token="),
+      }),
+    );
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "pending" },

@@ -221,6 +221,7 @@ Admins can create and edit users and departments in the app. Sheet sync no longe
   2. For every assignment newly overdue (deadline passed, status ASSIGNED/IN_PROGRESS) → overdue notification to employee and manager (once per assignment).
   3. Delete expired password tokens older than 30 days.
 - Reminders respect changed deadlines (new `dedupeKey` includes the deadline).
+- Admins can send one test email from Settings to a typed address. The message names `APP_ENV`, `SMTP_FROM`, and the time. This send works in staging and skips the allow-list for that address only. It is limited to 5 per hour per admin and audited as `EMAIL_TEST`.
 
 ## 11. Dashboards data definitions
 
@@ -255,6 +256,7 @@ Default period filter: last 90 days; presets 30/90/365 and custom range. All das
 | Edit/remove assignments, reset attempts, add manual assignment | ✘ | own department | ✔ |
 | Grade submissions | ✘ | team only | ✔ |
 | Change settings | ✘ | ✘ | ✔ |
+| Send a test email | ✘ | ✘ | ✔ |
 | Send / resend welcome emails | ✘ | ✘ | ✔ |
 | Org-wide dashboard and reports | ✘ | ✘ | ✔ |
 
@@ -264,7 +266,7 @@ Implement every row as a unit-tested policy function. Route access is never deci
 
 ## 13. Audit log events
 
-`RESULT_DRAFT_SAVED`, `SCORE_RECORDED`, `SCORE_CORRECTED`, `KPI_CREATED`, `KPI_UPDATED`, `KPI_ARCHIVED`, `KPI_RESTORED`, `KPI_COURSE_LINKED`, `KPI_COURSE_UNLINKED`, `KPI_EXCLUSION_ADDED`, `KPI_EXCLUSION_REMOVED`, `KPI_PERSON_ASSIGNED`, `KPI_PERSON_REASSIGNED`, `KPI_PERSON_TARGET_UPDATED`, `KPI_PERSON_ENDED`, `COURSE_CREATED`, `COURSE_UPDATED`, `COURSE_PUBLISHED`, `COURSE_ARCHIVED`, `COURSE_RESTORED`, `COURSE_CONTENT_ADDED`, `COURSE_CONTENT_UPDATED`, `COURSE_CONTENT_ARCHIVED`, `COURSE_ASSESSMENT_UPDATED`, `COURSE_QUESTION_ADDED`, `COURSE_QUESTION_UPDATED`, `COURSE_QUESTION_ARCHIVED`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_BULK_CREATED`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`. Earlier sync events stay in the log as history: `SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `COURSE_PUBLISHED_BY_SYNC`, `SYNC_RUN`, `SYNC_FORCED`. In-app department, user, KPI, course, and result writes store the human actor as `actorId`. Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
+`RESULT_DRAFT_SAVED`, `SCORE_RECORDED`, `SCORE_CORRECTED`, `KPI_CREATED`, `KPI_UPDATED`, `KPI_ARCHIVED`, `KPI_RESTORED`, `KPI_COURSE_LINKED`, `KPI_COURSE_UNLINKED`, `KPI_EXCLUSION_ADDED`, `KPI_EXCLUSION_REMOVED`, `KPI_PERSON_ASSIGNED`, `KPI_PERSON_REASSIGNED`, `KPI_PERSON_TARGET_UPDATED`, `KPI_PERSON_ENDED`, `COURSE_CREATED`, `COURSE_UPDATED`, `COURSE_PUBLISHED`, `COURSE_ARCHIVED`, `COURSE_RESTORED`, `COURSE_CONTENT_ADDED`, `COURSE_CONTENT_UPDATED`, `COURSE_CONTENT_ARCHIVED`, `COURSE_ASSESSMENT_UPDATED`, `COURSE_QUESTION_ADDED`, `COURSE_QUESTION_UPDATED`, `COURSE_QUESTION_ARCHIVED`, `ASSIGNMENT_CREATED_MANUAL`, `ASSIGNMENT_BULK_CREATED`, `ASSIGNMENT_AUTO_CREATED`, `ASSIGNMENT_UPDATED`, `ASSIGNMENT_REMOVED`, `ATTEMPTS_RESET`, `SUBMISSION_GRADED`, `DEPARTMENT_CREATED`, `DEPARTMENT_RENAMED`, `DEPARTMENT_HEAD_CHANGED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_RESTORED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_TRANSFERRED`, `USER_EMAIL_CHANGED`, `ROLE_CHANGED`, `SETTING_CHANGED`, `EMAIL_TEST`. Earlier sync events stay in the log as history: `SCORE_CHANGED_BY_SYNC`, `KPI_CREATED_BY_SYNC`, `KPI_UPDATED_BY_SYNC`, `COURSE_PUBLISHED_BY_SYNC`, `SYNC_RUN`, `SYNC_FORCED`. In-app department, user, KPI, course, and result writes store the human actor as `actorId`. Store `before`/`after` JSON for updates. The admin screen lists and filters the log.
 
 ## 14. Sheet sync
 

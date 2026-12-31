@@ -17,7 +17,7 @@ Copy `.env.example`. Production and staging each need their own values.
 | `APP_VERSION` | Shown in the footer and `GET /api/health` |
 | `CRON_SECRET` | Bearer secret for cron routes |
 | `EMAIL_ALLOWLIST` | Comma-separated addresses that may receive email outside production |
-| `SMTP_*` | Production mail |
+| `SMTP_*` | Production mail. Port 465 uses TLS; port 587 uses STARTTLS. Admins can send one test email from Settings in any environment, including staging |
 | `STORAGE_DRIVER=s3` plus `S3_*` | Submission files. Vercel refuses local disk |
 | `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | Production seed only |
 

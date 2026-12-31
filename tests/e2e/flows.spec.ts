@@ -86,6 +86,9 @@ test.describe("sheet to training", () => {
     await page.goto("/admin/settings");
     await expect(page.getByRole("heading", { level: 1, name: /settings/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /^save$/i }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /send test email/i })).toBeVisible();
+    await expect(page.getByLabel(/recipient/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^send$/i })).toBeVisible();
     await expect(page.getByText(/sync interval minutes/i)).toHaveCount(0);
     await expect(page.getByText(/sync safety-stop percentage/i)).toHaveCount(0);
   });
