@@ -11,6 +11,7 @@ import {
   canViewPersonKpis,
   metPersonalTarget,
 } from "@/server/lib/personKpiRules";
+import { savedReason } from "@/server/lib/scoreReasons";
 import { writeAudit } from "@/server/services/audit.service";
 
 export async function getPersonKpiBoard(actor: Actor, userId: string) {
@@ -87,6 +88,7 @@ export async function getPersonKpiBoard(actor: Actor, userId: string) {
           achievementPct: Number(score.achievementPct),
           status: score.status,
           met: metPersonalTarget(Number(score.achievementPct)),
+          reason: savedReason(score.note),
         })),
       };
     }),

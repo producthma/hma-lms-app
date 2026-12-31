@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import type { Actor } from "@/server/auth/actor";
 import { AppError } from "@/server/lib/errors";
 import { prisma } from "@/server/lib/db";
+import { savedReason } from "@/server/lib/scoreReasons";
 import { canViewUser } from "@/server/policies/access";
 
 export async function listScores(
@@ -39,6 +40,7 @@ export async function scoreHistory(actor: Actor, userId: string, kpiId: string) 
     thresholdPct: score.thresholdAtTime,
     achievementPct: Number(score.achievementPct),
     status: score.status,
+    reason: savedReason(score.note),
   }));
 }
 
@@ -132,6 +134,9 @@ async function scoreWhere(
     await assertCanReadUser(actor, filters.userId);
   }
   if (actor.role === "EMPLOYEE") {
+    if (filters.userId && filters.userId !== actor.id) {
+      throw new AppError("FORBIDDEN", "You cannot view these scores");
+    }
     return { ...filters, userId: actor.id };
   }
   if (actor.role === "MANAGER") {

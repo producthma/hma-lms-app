@@ -1,6 +1,6 @@
 # UI Specification
 
-**Data note:** admins can create and edit departments and users in the app. Managers and admins can create and edit courses, and KPI definitions and exclusions. Admins can link and unlink KPI courses. Managers can enter and correct raw KPI results for their own team, and admins can do this for every department. Employees only view. Sheet sync no longer applies, so those edits are not overwritten. Nobody enters a score percent.
+**Data note:** admins can create and edit departments and users in the app. Managers and admins can create and edit courses, and KPI definitions and exclusions. Managers and admins can link and unlink published KPI courses. Managers can enter and correct raw KPI results for their own team, and admins can do this for every department. Employees only view. Sheet sync no longer applies, so those edits are not overwritten. Nobody enters a score percent.
 
 Design goals: clean, dense-but-readable HR dashboard; works on desktop first and is usable on mobile browsers. Use shadcn/ui components, Tailwind, lucide icons, Recharts. Light theme required; dark mode optional.
 
@@ -66,7 +66,7 @@ Widgets (top to bottom):
 Empty states: no KPIs yet ("Your manager has not recorded scores"), no training.
 
 ### 3.2 My KPIs (`/kpis`)
-Table + detail drawer: line chart of achievement % over cycles with target line (100%) and threshold line; table of cycle, value, target at time, status, note.
+KPI detail (`/kpis/[id]`): line chart of achievement % over cycles with target line (100%) and threshold line; table of cycle, value, personal target, achievement, Met or Not met, status, and the saved reason. A long reason has Read more. Months with no reason show nothing. Draft reasons are not shown.
 
 ### 3.3 Course player (`/training/[assignmentId]`)
 - Header: course title, deadline badge, status, progress bar.
@@ -97,13 +97,13 @@ Table: employee, course, source, triggering KPI, deadline, status, progress. The
 Managers use the same catalogue, filters, draft form, and course editor as admins. Links stay on `/manager/courses` and `/manager/kpis`. Admins stay on `/admin/courses`.
 
 ### 4.3 KPIs (`/manager/kpis`)
-Managers can create and edit KPIs for their own department. List of department KPIs (status, target, threshold, frequency, linked courses count). Detail page: definition editor, training rule, linked courses (view only), personal assignments, team results. The Target field is labelled "Default target (used for new assignments)" with helper text that changing it does not change anyone's personal target. The personal assignments table lists everyone assigned this KPI: person, personal target, and a small edit control. A manager can edit only their own team; other people are read-only. Above the table, "Set everyone's target to ..." plus Apply asks for confirmation with how many people it will change, then updates only the manager's team. Archive keeps the KPI.
+Managers can create and edit KPIs for their own department. List of department KPIs (status, target, threshold, frequency, linked courses count). Detail page: definition editor, training rule, linked courses with the same add and remove controls as the admin page, a note of how many assigned people a link change affects, personal assignments, team results. The Target field is labelled "Default target (used for new assignments)" with helper text that changing it does not change anyone's personal target. The personal assignments table lists everyone assigned this KPI: person, personal target, and a small edit control. A manager can edit only their own team; other people are read-only. Above the table, "Set everyone's target to ..." plus Apply asks for confirmation with how many people it will change, then updates only the manager's team. Archive keeps the KPI.
 
 ### 4.4 Team results (inside the dashboard and employee drill-down)
 Managers see calculated results on the heatmap, per-employee KPI history, and a "No result yet for this cycle" state. Result entry is on `/manager/results`.
 
 ### 4.4a Results (`/manager/results`)
-Managers enter a raw value for their own team, for one ended cycle. The grid covers the team at once, with KPIs as rows by default and a Rows: KPIs / People toggle. Each cell is a compact input with the unit as a suffix. Save drafts and Confirm results stay in a sticky bar. Save drafts does not score or assign. Confirm calculates achievement and status. A correction keeps the score snapshot.
+Managers enter a raw value for their own team, for one ended cycle. The grid covers the team at once, with KPIs as rows by default and a Rows: KPIs / People toggle. Each cell is a compact input with the unit as a suffix. Save drafts and Confirm results stay in a sticky bar. Save drafts does not score or assign. Confirm calculates achievement and status. After confirm, each score without a saved reason has a reason box and the text "Visible to the employee." A saved box disappears. The page shows "x of y reasons added", then "All reasons added" when every box is filled. A correction keeps the score snapshot and still asks for a correction reason when the confirmed value changes.
 
 ### 4.5 Reviews (`/manager/reviews`)
 Queue of submissions: employee, course, submitted at. Detail: text, file download, score input (0 to 100), feedback, Submit grade (shows pass/fail preview vs pass mark).
@@ -129,10 +129,10 @@ Table (name, email, role, department, manager, status) with filters. Admins can 
 Admins can create a department, rename it, set an active manager in that department as head, and archive it instead of deleting it. Existing ids stay the same. Archive is refused while active people still belong to the department.
 
 ### 5.2b KPIs (`/admin/kpis`)
-Admins can create and edit KPIs for every department, archive a KPI, and link or unlink courses. The Target field is labelled "Default target (used for new assignments)" with helper text that changing it does not change anyone's personal target. The personal assignments table lists everyone assigned this KPI: person, personal target, and a small edit control for anyone. Above the table, "Set everyone's target to ..." plus Apply asks for confirmation with how many people it will change, then updates everyone assigned. Target, threshold, and rule changes apply only to later scores. Direction and frequency stay locked once scores exist. Result entry is on `/admin/results`.
+Admins can create and edit KPIs for every department, archive a KPI, and link or unlink published courses. The page notes how many assigned people a link change affects. The Target field is labelled "Default target (used for new assignments)" with helper text that changing it does not change anyone's personal target. The personal assignments table lists everyone assigned this KPI: person, personal target, and a small edit control for anyone. Above the table, "Set everyone's target to ..." plus Apply asks for confirmation with how many people it will change, then updates everyone assigned. Target, threshold, and rule changes apply only to later scores. Direction and frequency stay locked once scores exist. Result entry is on `/admin/results`.
 
 ### 5.2c Results (`/admin/results`)
-Admins choose a department and an ended cycle, then enter raw values for that department. Drafts do not score until confirmed. Nobody enters a percent.
+Admins choose a department and an ended cycle, then enter raw values for that department. Drafts do not score until confirmed. Nobody enters a percent. After confirm, reason boxes work the same way as on `/manager/results`.
 
 ### 5.3 Courses (`/admin/courses`)
 Admins can create a draft, edit title, description, category, tags, and duration, add and edit content links and quiz questions, publish, and archive. Managers have the same screens on `/manager/courses`. Publish is refused until the course has content and a valid assessment. Archive keeps existing assignments. Content stays as links. Catalogue table keeps status and department filters, linked KPIs, content count, assessment type, and a problems flag. Detail shows mapped KPIs.

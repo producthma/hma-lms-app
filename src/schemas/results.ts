@@ -16,5 +16,13 @@ export const resultGridSchema = z.object({
   entries: z.array(resultEntrySchema).min(1),
 });
 
+export const scoreReasonSchema = z.object({
+  userId: z.string().min(1),
+  kpiId: z.string().min(1),
+  cycleKey: z.string().trim().min(1),
+  reason: z.string().trim().min(1).max(500),
+});
+
 export type ResultEntryInput = z.infer<typeof resultEntrySchema>;
 export type ResultGridInput = z.infer<typeof resultGridSchema>;
+export type ScoreReasonInput = z.infer<typeof scoreReasonSchema>;

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { KpiTrendChart } from "@/components/charts/kpi-trend-chart";
+import { ReasonText } from "@/components/kpis/reason-text";
 import { Card } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -22,6 +23,7 @@ type MonthRow = {
   achievementPct: number;
   status: string;
   met: boolean;
+  reason: string | null;
 };
 
 type PersonKpi = {
@@ -183,6 +185,11 @@ export function PersonKpiPanel({
                   { key: "achievement", header: "Achievement", cell: (row) => `${row.achievementPct}%` },
                   { key: "met", header: "Met", cell: (row) => (row.met ? "Met" : "Not met") },
                   { key: "status", header: "Status", cell: (row) => <StatusBadge status={row.status} /> },
+                  {
+                    key: "reason",
+                    header: "Reason",
+                    cell: (row) => (row.reason ? <ReasonText reason={row.reason} /> : null),
+                  },
                 ]}
               />
             </div>

@@ -118,6 +118,8 @@ test.describe("sheet to training", () => {
     await page.goto("/manager/results");
     await expect(page.getByRole("button", { name: /save drafts/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /confirm results/i })).toBeVisible();
+    await expect(page.getByRole("main").getByText(/reasons added/i).first()).toBeVisible();
+    await expect(page.getByRole("main").getByText("Visible to the employee.").first()).toBeVisible();
     await expect(page.getByText("No result", { exact: true })).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/manager");
@@ -151,6 +153,41 @@ test.describe("sheet to training", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByLabel(/set everyone's target to/i)).toBeVisible();
     await expect(page.getByRole("columnheader", { name: /personal target/i })).toBeVisible();
+    await expect(page.getByText(/changing a course link affects/i)).toBeVisible();
+    await expect(page.getByLabel(/link a course/i)).toBeVisible();
+  });
+
+  test("manager can link a published course on the KPI page", async ({ page }) => {
+    await signIn(page, "sales.manager@example.com");
+    await page.goto("/manager/kpis");
+    await page.getByRole("link", { name: /^calls$/i }).first().click();
+    await expect(page.getByText(/changing a course link affects/i)).toBeVisible();
+    const courseSelect = page.getByLabel(/link a course/i);
+    const optionLabel = (await courseSelect.locator("option").first().textContent())?.trim() ?? "";
+    expect(optionLabel.length).toBeGreaterThan(0);
+    await courseSelect.selectOption({ label: optionLabel });
+    await page.getByRole("button", { name: /^link course$/i }).click();
+    await expect(page.getByText(/course linked/i)).toBeVisible();
+    await expect(page.getByRole("main").getByText(optionLabel, { exact: true })).toBeVisible();
+    await page.getByRole("main").getByText(optionLabel, { exact: true }).locator("..").getByRole("button", { name: /^unlink$/i }).click();
+    await expect(page.getByText(/course unlinked/i)).toBeVisible();
+  });
+
+  test("saved score reasons close on the results page and show on the employee KPI", async ({ page }) => {
+    await signIn(page, "sales.manager@example.com");
+    await page.goto("/manager/results");
+    await expect(page.getByRole("main").getByText("0 of 1 reasons added").first()).toBeVisible();
+    await page.getByRole("main").getByLabel(/riley sales · calls/i).first().fill("Missed the weekly call target");
+    await page.getByRole("main").getByRole("button", { name: /save reason/i }).first().click();
+    await expect(page.getByRole("main").getByText("1 of 1 reasons added").first()).toBeVisible();
+    await expect(page.getByRole("main").getByText("All reasons added").first()).toBeVisible();
+    await expect(page.getByRole("main").getByRole("button", { name: /save reason/i })).toHaveCount(0);
+    await page.getByRole("button", { name: /sign out/i }).click();
+    await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible({ timeout: 15000 });
+    await signIn(page, "sales.employee@example.com");
+    await page.goto("/kpis");
+    await page.getByRole("link", { name: /calls/i }).first().click();
+    await expect(page.getByText("Missed the weekly call target")).toBeVisible();
   });
 
   test("employee My KPIs and manager person page show monthly tracking", async ({ page }) => {
@@ -161,6 +198,7 @@ test.describe("sheet to training", () => {
     await expect(page.getByText(/personal target 100/i)).toBeVisible();
     await expect(page.getByRole("columnheader", { name: /personal target/i })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: /^met$/i })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: /^reason$/i })).toBeVisible();
     await expect(page.getByRole("cell", { name: /not met/i })).toBeVisible();
     await page.getByRole("button", { name: /sign out/i }).click();
     await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible({ timeout: 15000 });

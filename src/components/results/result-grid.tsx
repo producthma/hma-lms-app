@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Suspense, useMemo, useState, type KeyboardEvent } from "react";
 
+import { confirmedReasonItems, ScoreReasons } from "@/components/results/score-reasons";
 import { Card, CardGrid, CardTitle } from "@/components/shared/card-grid";
 import { GridOrientationToggle, useGridOrientation } from "@/components/shared/grid-orientation-toggle";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ export type ResultGridRow = {
   cells: {
     kpiId: string;
     excluded: boolean;
-    confirmed: { id: string; value: number; achievementPct: number; status: string } | null;
+    confirmed: { id: string; value: number; achievementPct: number; status: string; reason: string | null } | null;
     draft: { value: number; note: string | null } | null;
   }[];
 };
@@ -124,6 +125,7 @@ export function ResultGrid({
           orientation="kpis"
           onOrientation={() => undefined}
           onSave={save}
+          cycleKey={cycleKey}
         />
       }
     >
@@ -137,6 +139,7 @@ export function ResultGrid({
         pending={pending}
         message={message}
         onSave={save}
+        cycleKey={cycleKey}
       />
     </Suspense>
   );
@@ -152,6 +155,7 @@ function ResultGridInteractive({
   pending,
   message,
   onSave,
+  cycleKey,
 }: {
   kpis: ResultGridKpi[];
   rows: ResultGridRow[];
@@ -162,6 +166,7 @@ function ResultGridInteractive({
   pending: boolean;
   message: string;
   onSave: (confirm: boolean) => Promise<void>;
+  cycleKey: string;
 }) {
   const [orientation, setOrientation] = useGridOrientation("result-grid");
   return (
@@ -177,6 +182,7 @@ function ResultGridInteractive({
       orientation={orientation}
       onOrientation={setOrientation}
       onSave={onSave}
+      cycleKey={cycleKey}
     />
   );
 }
@@ -193,6 +199,7 @@ function ResultGridView({
   orientation,
   onOrientation,
   onSave,
+  cycleKey,
 }: {
   kpis: ResultGridKpi[];
   rows: ResultGridRow[];
@@ -205,6 +212,7 @@ function ResultGridView({
   orientation: GridOrientation;
   onOrientation: (next: GridOrientation) => void;
   onSave: (confirm: boolean) => Promise<void>;
+  cycleKey: string;
 }) {
   const kpiById = useMemo(() => new Map(kpis.map((kpi) => [kpi.id, kpi])), [kpis]);
   const rowCount = orientation === "kpis" ? kpis.length : rows.length;
@@ -283,7 +291,16 @@ function ResultGridView({
             Confirm results
           </Button>
         </div>
-        {rows.some((row) => row.cells.some((cell) => cell.confirmed)) ? (
+        <ScoreReasons items={confirmedReasonItems(cycleKey, rows, kpis)} />
+        {rows.some((row) =>
+          row.cells.some((cell) => {
+            if (!cell.confirmed) {
+              return false;
+            }
+            const raw = values[`${row.user.id}:${cell.kpiId}`]?.trim() ?? "";
+            return raw !== "" && Number(raw) !== cell.confirmed.value;
+          }),
+        ) ? (
           <div className="mt-3 space-y-2">
             <p className="text-sm">Reason for each confirmed score you change</p>
             {rows.flatMap((row) =>
@@ -292,6 +309,10 @@ function ResultGridView({
                   return [];
                 }
                 const key = `${row.user.id}:${cell.kpiId}`;
+                const raw = values[key]?.trim() ?? "";
+                if (!raw || Number(raw) === cell.confirmed.value) {
+                  return [];
+                }
                 const kpi = kpis.find((item) => item.id === cell.kpiId);
                 return [
                   <label key={key} className="block text-sm">

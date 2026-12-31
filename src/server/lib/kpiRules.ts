@@ -18,10 +18,14 @@ export function assertCanEditKpis(actor: KpiActor, departmentId: string): void {
   throw new AppError("FORBIDDEN", "You can edit KPIs only for your own department");
 }
 
-export function assertCanEditCourseLinks(actor: KpiActor): void {
-  if (actor.role !== "ADMIN") {
-    throw new AppError("FORBIDDEN", "Only an admin can change KPI course links");
+export function assertCanEditCourseLinks(actor: KpiActor, departmentId: string): void {
+  if (actor.role === "ADMIN") {
+    return;
   }
+  if (actor.role === "MANAGER" && actor.departmentId === departmentId) {
+    return;
+  }
+  throw new AppError("FORBIDDEN", "You can change course links only for KPIs in your own department");
 }
 
 export function kpiDepartmentForCreate(actor: KpiActor, departmentId: string | undefined): string {
