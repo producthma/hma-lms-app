@@ -50,7 +50,7 @@ Design goals: clean, dense-but-readable HR dashboard; works on desktop first and
 | `/admin/assignments` | A | Org-wide assignment monitoring with the same row actions as managers, for support cases |
 | `/admin/reviews` | A | Only submissions that no manager can grade (the submitter is a manager with no manager, or the employee has no active manager) |
 | `/admin/reports` | A | Report picker + filters + export |
-| `/admin/settings` | A | Pass mark, overload threshold, default deadline days, reminder days, timezone, welcome email settings, maintenance banner, feature flags |
+| `/admin/settings` | A | Pass mark, overload threshold, default deadline days, reminder days, timezone, welcome email settings, maintenance banner, feature flags, send test email |
 | `/admin/audit-log` | A | Filterable log |
 
 ## 3. Employee screens
@@ -141,7 +141,7 @@ Admins can create a draft, edit title, description, category, tags, and duration
 Admins assign a published course to all active employees, all active managers, or searched individuals. The dialog keeps due date and mandatory, shows how many people a bulk assignment will reach, and then shows assigned and skipped counts.
 
 ### 5.4 Settings (`/admin/settings`)
-Pass mark, overload threshold, default deadline days, reminder days, timezone, welcome email settings, maintenance banner, and feature flags. Each change audited. Sync interval and safety-stop settings are gone.
+Pass mark, overload threshold, default deadline days, reminder days, timezone, welcome email settings, maintenance banner, and feature flags. Each change audited. Sync interval and safety-stop settings are gone. A **Send test email** panel takes one recipient and sends a fixed message that names the environment, the sender address, and the time. The result appears on the page: success, or the provider error with no secrets.
 
 ### 5.5 Audit log
 Filterable table with before/after JSON diff viewer.

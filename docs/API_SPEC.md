@@ -124,6 +124,7 @@ Course content items are **links**; there is no content upload or file-serving e
 | POST | `/notifications/read` | self | `{ids[]}` or `{all:true}` |
 | GET | `/settings` | A | |
 | PUT | `/settings/:key` | A | Validates by key (passPct 1–100, overloadWarnAt ≥ 1, etc.); audited |
+| POST | `/settings/test-email` | A | Body `{to}`. Sends one test message to that address only. Works in every `APP_ENV`, including staging, and skips the staging allow-list for this action. Limited to 5 sends per hour per admin. Audited as `EMAIL_TEST`. Provider errors are returned without SMTP secrets. |
 | POST | `/cron/daily` | secret | `Authorization: Bearer $CRON_SECRET`; idempotent |
 | POST | `/sync/scores/:id/auto-assign` | A | Re-runs auto-assign and impact for one score. This is not a sheet sync endpoint |
 

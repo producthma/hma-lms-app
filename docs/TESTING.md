@@ -99,7 +99,7 @@ Every row in `docs/edge-cases.md` with status **Covered** or **Default** must ha
 5. Employee submits an assignment; manager grades it.
 6. Next-cycle result shows impact on employee and admin dashboards.
 7. Admin sets the employee INACTIVE; employee can no longer log in.
-8. Admin opens Settings and does not see sync interval or safety-stop fields. `/admin/sync` is gone.
+8. Admin opens Settings and does not see sync interval or safety-stop fields. `/admin/sync` is gone. Settings shows the Send test email panel. E2E does not send mail.
 
 ## Coverage expectation
 Pure logic ≥ 95%, services ≥ 85%, overall ≥ 80%. No merge with failing tests.
