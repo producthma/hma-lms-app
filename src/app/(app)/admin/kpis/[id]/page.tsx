@@ -32,6 +32,8 @@ export default async function AdminKpiDetailPage({
     notFound();
   }
   const { kpi, team, options } = loaded;
+  const assignedCount = kpi.assignments.length;
+  const assignedLabel = assignedCount === 1 ? "person" : "people";
   const rows = team.map((row) => ({
     id: row.user.id,
     name: row.user.name,
@@ -66,6 +68,9 @@ export default async function AdminKpiDetailPage({
       />
       <Card>
         <SectionHeading>Linked courses</SectionHeading>
+        <p className="mb-2 text-sm text-muted-foreground">
+          Changing a course link affects {assignedCount} {assignedLabel} assigned this KPI.
+        </p>
         {kpi.courses.length === 0 ? (
           <EmptyState title="No linked courses" description="No courses are linked to this KPI." />
         ) : (
@@ -117,7 +122,7 @@ async function loadKpi(actor: NonNullable<Awaited<ReturnType<typeof getCurrentAc
     const kpi = await getKpi(actor, id);
     const [team, options] = await Promise.all([
       kpiTeamResults(actor, id),
-      listKpiEditOptions(actor, kpi.department.id),
+      listKpiEditOptions(actor, kpi.department.id, { includeCourses: true }),
     ]);
     return { kpi, team, options };
   } catch (error) {

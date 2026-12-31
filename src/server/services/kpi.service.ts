@@ -162,7 +162,11 @@ export async function getKpi(actor: Actor, id: string) {
   };
 }
 
-export async function listKpiEditOptions(actor: Actor, departmentId?: string) {
+export async function listKpiEditOptions(
+  actor: Actor,
+  departmentId?: string,
+  options?: { includeCourses?: boolean },
+) {
   if (actor.role === "EMPLOYEE") {
     throw new AppError("FORBIDDEN", "You cannot edit KPIs");
   }
@@ -180,8 +184,9 @@ export async function listKpiEditOptions(actor: Actor, departmentId?: string) {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    actor.role === "ADMIN"
+    options?.includeCourses && (actor.role === "ADMIN" || actor.role === "MANAGER")
       ? prisma.course.findMany({
+          where: { status: "PUBLISHED" },
           orderBy: { title: "asc" },
           select: { id: true, title: true, courseCode: true, status: true },
         })
@@ -355,21 +360,27 @@ export async function updateKpi(actor: Actor, id: string, input: UpdateKpiInput)
 }
 
 export async function linkKpiCourse(actor: Actor, kpiId: string, input: KpiCourseLinkInput) {
-  assertCanEditCourseLinks(actor);
   return prisma.$transaction(async (tx) => {
-    const kpi = await tx.kpi.findUnique({ where: { id: kpiId }, select: { id: true, status: true } });
+    const kpi = await tx.kpi.findUnique({
+      where: { id: kpiId },
+      select: { id: true, status: true, departmentId: true },
+    });
     if (!kpi) {
       throw new AppError("NOT_FOUND", "KPI not found");
     }
+    assertCanEditCourseLinks(actor, kpi.departmentId);
     if (kpi.status !== "ACTIVE") {
       throw new AppError("BUSINESS_RULE", "Restore the KPI before changing course links");
     }
     const course = await tx.course.findUnique({
       where: { id: input.courseId },
-      select: { id: true, courseCode: true },
+      select: { id: true, courseCode: true, status: true },
     });
     if (!course) {
       throw new AppError("NOT_FOUND", "Course not found");
+    }
+    if (course.status !== "PUBLISHED") {
+      throw new AppError("BUSINESS_RULE", "Only a published course can be linked to a KPI");
     }
     const existing = await tx.kpiCourseMapping.findUnique({
       where: { kpiId_courseId: { kpiId, courseId: course.id } },
@@ -385,17 +396,23 @@ export async function linkKpiCourse(actor: Actor, kpiId: string, input: KpiCours
       entityId: kpiId,
       after: { courseId: course.id, courseCode: course.courseCode },
     });
-    return { kpiId, courseId: course.id };
+    const affectedCount = await tx.kpiAssignment.count({
+      where: { kpiId, status: "ACTIVE" },
+    });
+    return { kpiId, courseId: course.id, affectedCount };
   });
 }
 
 export async function unlinkKpiCourse(actor: Actor, kpiId: string, courseId: string) {
-  assertCanEditCourseLinks(actor);
   return prisma.$transaction(async (tx) => {
-    const kpi = await tx.kpi.findUnique({ where: { id: kpiId }, select: { status: true } });
+    const kpi = await tx.kpi.findUnique({
+      where: { id: kpiId },
+      select: { status: true, departmentId: true },
+    });
     if (!kpi) {
       throw new AppError("NOT_FOUND", "KPI not found");
     }
+    assertCanEditCourseLinks(actor, kpi.departmentId);
     if (kpi.status !== "ACTIVE") {
       throw new AppError("BUSINESS_RULE", "Restore the KPI before changing course links");
     }
@@ -413,7 +430,10 @@ export async function unlinkKpiCourse(actor: Actor, kpiId: string, courseId: str
       entityId: kpiId,
       before: { courseId },
     });
-    return { kpiId, courseId };
+    const affectedCount = await tx.kpiAssignment.count({
+      where: { kpiId, status: "ACTIVE" },
+    });
+    return { kpiId, courseId, affectedCount };
   });
 }
 

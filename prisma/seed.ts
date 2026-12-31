@@ -330,7 +330,7 @@ async function main(): Promise<void> {
   const november = getCycleBounds("2026-11", "Asia/Kolkata");
   await prisma.kpiScore.upsert({
     where: { kpiId_userId_cycleKey: { kpiId: calls.id, userId: salesEmployee.id, cycleKey: "2026-11" } },
-    update: {},
+    update: { note: null },
     create: {
       kpiId: calls.id,
       userId: salesEmployee.id,

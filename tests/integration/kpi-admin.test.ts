@@ -73,7 +73,24 @@ describe("in-app KPI writes", () => {
         courseCode: `CS-${stamp}`,
         title: "Course",
         category: "Sales",
+        status: "PUBLISHED",
+      },
+    });
+    const draftCourse = await prisma.course.create({
+      data: {
+        courseCode: `DR-${stamp}`,
+        title: "Draft course",
+        category: "Sales",
         status: "DRAFT",
+      },
+    });
+    const engineeringManager = await prisma.user.create({
+      data: {
+        email: `eng-mgr-${stamp}@example.com`,
+        name: "Engineering Manager",
+        role: "MANAGER",
+        status: "ACTIVE",
+        departmentId: engineering.id,
       },
     });
 
@@ -146,16 +163,43 @@ describe("in-app KPI writes", () => {
       code: "BUSINESS_RULE",
     });
 
-    await expect(linkKpiCourse(manager, created.id, { courseId: course.id })).rejects.toMatchObject({
+    const outsider = {
+      id: engineeringManager.id,
+      role: "MANAGER" as const,
+      departmentId: engineering.id,
+    };
+    await expect(linkKpiCourse(employee, created.id, { courseId: course.id })).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
-    await linkKpiCourse(admin, created.id, { courseId: course.id });
+    await expect(linkKpiCourse(outsider, created.id, { courseId: course.id })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(linkKpiCourse(manager, created.id, { courseId: draftCourse.id })).rejects.toMatchObject({
+      code: "BUSINESS_RULE",
+    });
+    await prisma.kpiAssignment.create({
+      data: { kpiId: created.id, userId: employeeUser.id, personalTarget: 100 },
+    });
+    const linked = await linkKpiCourse(manager, created.id, { courseId: course.id });
+    expect(linked.affectedCount).toBe(1);
+    await expect(linkKpiCourse(manager, created.id, { courseId: course.id })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    await expect(unlinkKpiCourse(outsider, created.id, course.id)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(unlinkKpiCourse(employee, created.id, course.id)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
     await expect(excludeFromKpi(manager, created.id, { userId: employeeUser.id, reason: "Leave" })).rejects.toMatchObject({
       code: "BUSINESS_RULE",
     });
     await expect(removeKpiExclusion(manager, created.id, employeeUser.id)).rejects.toMatchObject({
       code: "BUSINESS_RULE",
     });
+    const unlinked = await unlinkKpiCourse(manager, created.id, course.id);
+    expect(unlinked.affectedCount).toBe(1);
+    await linkKpiCourse(admin, created.id, { courseId: course.id });
     await unlinkKpiCourse(admin, created.id, course.id);
 
     const archived = await updateKpi(admin, created.id, { status: "ARCHIVED" });

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export type KpiDepartmentOption = { id: string; name: string };
-export type KpiCourseOption = { id: string; title: string; courseCode: string };
+export type KpiCourseOption = { id: string; title: string; courseCode: string; status?: string };
 export type KpiPersonOption = { id: string; name: string; email: string };
 
 export type KpiEditorValue = {
@@ -333,7 +333,9 @@ export function KpiCourseLinksEditor({
   linkedCourseIds: string[];
 }) {
   const router = useRouter();
-  const available = courses.filter((course) => !linkedCourseIds.includes(course.id));
+  const available = courses.filter(
+    (course) => !linkedCourseIds.includes(course.id) && (course.status == null || course.status === "PUBLISHED"),
+  );
   const [courseId, setCourseId] = useState(available[0]?.id ?? "");
   const [message, setMessage] = useState("");
 
@@ -343,23 +345,33 @@ export function KpiCourseLinksEditor({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ courseId }),
     });
-    const body = (await response.json()) as { error?: { message: string } };
+    const body = (await response.json()) as { data?: { affectedCount?: number }; error?: { message: string } };
     if (!response.ok) {
       setMessage(body.error?.message ?? "Could not link the course");
       return;
     }
-    setMessage("Course linked.");
+    const affected = body.data?.affectedCount;
+    setMessage(
+      affected == null
+        ? "Course linked."
+        : `Course linked. This change affects ${affected} ${affected === 1 ? "person" : "people"} assigned this KPI.`,
+    );
     router.refresh();
   }
 
   async function unlink(id: string) {
     const response = await fetch(`/api/kpis/${kpiId}/courses/${id}`, { method: "DELETE" });
-    const body = (await response.json()) as { error?: { message: string } };
+    const body = (await response.json()) as { data?: { affectedCount?: number }; error?: { message: string } };
     if (!response.ok) {
       setMessage(body.error?.message ?? "Could not unlink the course");
       return;
     }
-    setMessage("Course unlinked.");
+    const affected = body.data?.affectedCount;
+    setMessage(
+      affected == null
+        ? "Course unlinked."
+        : `Course unlinked. This change affects ${affected} ${affected === 1 ? "person" : "people"} assigned this KPI.`,
+    );
     router.refresh();
   }
 

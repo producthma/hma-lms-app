@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { KpiAssignmentTargets } from "@/components/kpis/kpi-assignment-targets";
-import { KpiEditor } from "@/components/kpis/kpi-forms";
+import { KpiCourseLinksEditor, KpiEditor } from "@/components/kpis/kpi-forms";
 import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
@@ -12,7 +12,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { uiTokens } from "@/lib/ui-tokens";
 import { getCurrentActor } from "@/server/auth/currentUser";
 import { AppError } from "@/server/lib/errors";
-import { getKpi } from "@/server/services/kpi.service";
+import { getKpi, listKpiEditOptions } from "@/server/services/kpi.service";
 import { kpiTeamResults } from "@/server/services/score.service";
 
 export const instant = false;
@@ -31,7 +31,9 @@ export default async function ManagerKpiDetailPage({
   if (!loaded) {
     notFound();
   }
-  const { kpi, team } = loaded;
+  const { kpi, team, options } = loaded;
+  const assignedCount = kpi.assignments.length;
+  const assignedLabel = assignedCount === 1 ? "person" : "people";
   const rows = team.map((row) => ({
     id: row.user.id,
     name: row.user.name,
@@ -66,7 +68,9 @@ export default async function ManagerKpiDetailPage({
       />
       <Card>
         <SectionHeading>Linked courses</SectionHeading>
-        <p className="mb-2 text-sm text-muted-foreground">Course links are maintained by an admin.</p>
+        <p className="mb-2 text-sm text-muted-foreground">
+          Changing a course link affects {assignedCount} {assignedLabel} assigned this KPI.
+        </p>
         {kpi.courses.length === 0 ? (
           <EmptyState title="No linked courses" description="No courses are linked to this KPI." />
         ) : (
@@ -80,6 +84,13 @@ export default async function ManagerKpiDetailPage({
             ))}
           </ul>
         )}
+        {kpi.status === "ACTIVE" ? (
+          <KpiCourseLinksEditor
+            kpiId={kpi.id}
+            courses={options.courses}
+            linkedCourseIds={kpi.courses.map((course) => course.id)}
+          />
+        ) : null}
       </Card>
       <KpiAssignmentTargets kpiId={kpi.id} unit={kpi.unit} assignments={kpi.assignments} bulkScope="team" />
       <div className="space-y-3">
@@ -109,8 +120,11 @@ export default async function ManagerKpiDetailPage({
 async function loadKpi(actor: NonNullable<Awaited<ReturnType<typeof getCurrentActor>>>, id: string) {
   try {
     const kpi = await getKpi(actor, id);
-    const team = await kpiTeamResults(actor, id);
-    return { kpi, team };
+    const [team, options] = await Promise.all([
+      kpiTeamResults(actor, id),
+      listKpiEditOptions(actor, kpi.department.id, { includeCourses: true }),
+    ]);
+    return { kpi, team, options };
   } catch (error) {
     if (error instanceof AppError && (error.code === "NOT_FOUND" || error.code === "FORBIDDEN")) {
       return null;

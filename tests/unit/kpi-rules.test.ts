@@ -22,9 +22,11 @@ describe("KPI write rules", () => {
     expect(() => assertCanEditKpis(employee, "sales")).toThrow(/cannot edit|own department/);
   });
 
-  it("keeps course links admin-only", () => {
-    expect(() => assertCanEditCourseLinks(admin)).not.toThrow();
-    expect(() => assertCanEditCourseLinks(manager)).toThrow(/admin/);
+  it("lets a manager change course links only in their own department", () => {
+    expect(() => assertCanEditCourseLinks(admin, "engineering")).not.toThrow();
+    expect(() => assertCanEditCourseLinks(manager, "sales")).not.toThrow();
+    expect(() => assertCanEditCourseLinks(manager, "engineering")).toThrow(/own department/);
+    expect(() => assertCanEditCourseLinks(employee, "sales")).toThrow(/own department/);
   });
 
   it("forces a manager create onto their own department", () => {

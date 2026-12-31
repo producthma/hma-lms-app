@@ -39,8 +39,8 @@ Every handler: authenticate → Zod-validate → call service → return envelop
 | POST | `/kpis` | M A | Create a KPI. A manager can create only in their own department. |
 | GET | `/kpis/:id` | E M A | Definition, rule, mapped courses, exclusions (M/A only) |
 | PATCH | `/kpis/:id` | M A | Edit or archive. Target, threshold, and rule changes apply only to later scores. Direction and frequency stay locked once scores exist. Archive keeps the id. |
-| POST | `/kpis/:id/courses` | A | Link an existing course. |
-| DELETE | `/kpis/:id/courses/:courseId` | A | Remove a course link. |
+| POST | `/kpis/:id/courses` | M(own department) A | Link a published course. Returns `{affectedCount}` for people with an active assignment. Duplicate links are refused. |
+| DELETE | `/kpis/:id/courses/:courseId` | M(own department) A | Remove a course link. Returns `{affectedCount}`. |
 | POST | `/kpis/:id/exclusions` | M A | Refused. Personal assignments replaced exclusions. |
 | DELETE | `/kpis/:id/exclusions/:userId` | M A | Refused. Personal assignments replaced exclusions. |
 | GET | `/users/:id/kpis` | self, M(team), A | Personal assignments and month/quarter history |
@@ -56,9 +56,10 @@ Every handler: authenticate → Zod-validate → call service → return envelop
 | GET | `/scores` | self, M(team), A | Filters `userId, kpiId, cycleKey, from, to, departmentId` |
 | GET | `/results` | M A | Cycle grid of raw values, drafts, and confirmed scores |
 | POST | `/results` | M A | Save a draft or confirm one raw result. Confirm calculates achievement and status. Correcting a confirmed score needs `reason`. |
+| POST | `/results/reason` | M A | Save the employee-visible reason for a confirmed score. Drafts cannot take a reason. A saved reason cannot be replaced from this endpoint. |
 | POST | `/results/grid` | M A | Save or confirm a department cycle grid. Each changed confirmed cell needs its own `reason`. |
 | GET | `/scores/grid` | M A | Query `cycleKey, departmentId?`; read-only team × KPI grid for the heatmap (latest status + achievement %) |
-| GET | `/scores/history` | self, M(team), A | Query `userId, kpiId`; series with target/threshold snapshots for trend charts |
+| GET | `/scores/history` | self, M(team), A | Query `userId, kpiId`; series with target/threshold snapshots and the confirmed reason. An employee gets 403 for anyone else's history. Draft notes are not returned. |
 
 There is **no** endpoint to create, edit or import scores.
 

@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 
-import type { ResultEntryInput, ResultGridInput } from "@/schemas/results";
+import type { ResultEntryInput, ResultGridInput, ScoreReasonInput } from "@/schemas/results";
 import type { Actor } from "@/server/auth/actor";
 import { getCycleBounds, getCycleKey, previousCycleKey } from "@/server/lib/cycles";
 import { prisma } from "@/server/lib/db";
@@ -11,6 +11,7 @@ import {
   assertRawValue,
   assertResultInScope,
 } from "@/server/lib/resultRules";
+import { savedReason } from "@/server/lib/scoreReasons";
 import { scoreResult } from "@/server/lib/scoring";
 import { getTimezone } from "@/server/lib/settings";
 import { writeAudit } from "@/server/services/audit.service";
@@ -98,6 +99,7 @@ export async function getResultGrid(actor: Actor, input: { departmentId?: string
                 value: Number(score.value),
                 achievementPct: Number(score.achievementPct),
                 status: score.status,
+                reason: savedReason(score.note),
               }
             : null,
           draft: draft ? { value: Number(draft.value), note: draft.note } : null,
@@ -202,7 +204,7 @@ export async function confirmResult(actor: Actor, input: ResultEntryInput) {
             value: new Prisma.Decimal(prepared.value),
             achievementPct: new Prisma.Decimal(scored.achievementPct),
             status: scored.status,
-            note: prepared.note,
+            note: prepared.note ?? existing.note,
           },
         })
       : await tx.kpiScore.create({
@@ -275,6 +277,58 @@ export async function confirmResult(actor: Actor, input: ResultEntryInput) {
     corrected: outcome.corrected,
     unchanged: "unchanged" in outcome ? outcome.unchanged : false,
   };
+}
+
+export async function saveScoreReason(actor: Actor, input: ScoreReasonInput) {
+  assertCanEnterResults(actor);
+  const reason = savedReason(input.reason);
+  if (!reason) {
+    throw new AppError("VALIDATION_ERROR", "Enter a reason");
+  }
+  const [employee, kpi] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: input.userId },
+      select: { id: true, status: true, managerId: true, departmentId: true, role: true },
+    }),
+    prisma.kpi.findUnique({
+      where: { id: input.kpiId },
+      select: { id: true, departmentId: true, status: true, frequency: true },
+    }),
+  ]);
+  if (!employee || employee.status !== "ACTIVE") {
+    throw new AppError("NOT_FOUND", "Employee not found");
+  }
+  if (!kpi || kpi.status !== "ACTIVE") {
+    throw new AppError("BUSINESS_RULE", "Choose an active KPI");
+  }
+  assertResultInScope(actor, employee, kpi.departmentId);
+  if (actor.role === "MANAGER" && employee.id === actor.id) {
+    throw new AppError("FORBIDDEN", "You can enter results only for your own team");
+  }
+  const timeZone = await getTimezone();
+  const cycleKey = assertEndedCycle(input.cycleKey, kpi.frequency, new Date(), timeZone);
+  return prisma.$transaction(async (tx) => {
+    const score = await tx.kpiScore.findUnique({
+      where: {
+        kpiId_userId_cycleKey: {
+          kpiId: kpi.id,
+          userId: employee.id,
+          cycleKey,
+        },
+      },
+    });
+    if (!score) {
+      throw new AppError("BUSINESS_RULE", "Confirm the score before adding a reason");
+    }
+    if (savedReason(score.note)) {
+      throw new AppError("BUSINESS_RULE", "This reason is already saved");
+    }
+    const saved = await tx.kpiScore.update({
+      where: { id: score.id },
+      data: { note: reason },
+    });
+    return { id: saved.id, reason };
+  });
 }
 
 export async function saveResultGrid(actor: Actor, input: ResultGridInput) {

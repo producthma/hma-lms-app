@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { KpiTrendChart } from "@/components/charts/kpi-trend-chart";
+import { ReasonText } from "@/components/kpis/reason-text";
 import { BackLink } from "@/components/shared/back-link";
 import { Card } from "@/components/shared/card-grid";
 import { DataTable } from "@/components/shared/data-table";
@@ -84,6 +85,11 @@ export default async function KpiDetailPage({
             { key: "achievement", header: "Achievement", cell: (row) => `${row.achievementPct}%` },
             { key: "met", header: "Met", cell: (row) => (row.achievementPct >= 100 ? "Met" : "Not met") },
             { key: "status", header: "Status", cell: (row) => <StatusBadge status={row.status} /> },
+            {
+              key: "reason",
+              header: "Reason",
+              cell: (row) => (row.reason ? <ReasonText reason={row.reason} /> : null),
+            },
           ]}
         />
       </div>

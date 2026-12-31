@@ -1,6 +1,6 @@
 # Business Rules
 
-This is the **source of truth for behaviour**. Admins can write departments and users in the app. Managers and admins can write courses in the app. Managers and admins can write KPI definitions in the app, and admins can change KPI course links. Personal KPI assignments and personal targets replace department exclusions. Managers can enter and correct KPI results for their own team, and admins can do this for every department. Employees only view. People enter the raw result, and the app calculates achievement and status. Sheet sync no longer applies, so in-app department, user, KPI, course, and result edits are not overwritten. Existing records, scores, and training stay. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
+This is the **source of truth for behaviour**. Admins can write departments and users in the app. Managers and admins can write courses in the app. Managers and admins can write KPI definitions in the app, and managers and admins can change KPI course links. Personal KPI assignments and personal targets replace department exclusions. Managers can enter and correct KPI results for their own team, and admins can do this for every department. Employees only view. People enter the raw result, and the app calculates achievement and status. Sheet sync no longer applies, so in-app department, user, KPI, course, and result edits are not overwritten. Existing records, scores, and training stay. Implement these as pure functions and services with unit tests. FR numbers refer to the PRD.
 
 ## 1. Cycles (`src/server/lib/cycles.ts`)
 
@@ -35,7 +35,7 @@ Status bands stay for display: `ON_TRACK` at 100% or above, `AT_RISK` from the K
 
 ## 3. KPI management rules — FR-5 to FR-9
 
-Managers can create and edit KPIs and exclusions for their own department. Admins can do this for every department, and only admins can link or unlink courses. Employees only view. Archive keeps the KPI id and score history. Sheet sync no longer applies, so these edits are not overwritten.
+Managers can create and edit KPIs for their own department, and can link or unlink published courses on those KPIs. Admins can do this for every department. A manager outside the KPI department, and an employee, get 403. Duplicate links are refused. Employees only view. A link change affects everyone with an active assignment of that KPI. Archive keeps the KPI id and score history. Sheet sync no longer applies, so these edits are not overwritten.
 
 - **Predefined templates (FR-5):** there is no separate template table in the app.
 - **Creating/editing (FR-6, FR-7):** managers and admins create and edit KPIs in the app.
@@ -57,9 +57,10 @@ When a result is confirmed:
 1. The score is stored for that employee, KPI, and ended cycle.
 2. **New score:** snapshot `targetAtTime` from the person's active personal target, and `thresholdAtTime`, `directionAtTime`, `departmentId` from the KPI as it is now; compute `achievementPct` and `status` (§2). Result entry needs an active personal assignment.
 3. **Existing score, value unchanged:** do nothing.
-4. **Existing score, value changed:** a reason is required. Keep the stored snapshot, recompute `achievementPct` and `status` with it, write `AuditLog` `SCORE_CORRECTED` (before/after and reason).
+4. **Existing score, value changed:** a reason is required. Keep the stored snapshot, recompute `achievementPct` and `status` with it, write `AuditLog` `SCORE_CORRECTED` (before/after and reason). The employee-visible score reason stays on the score.
 5. Run **auto-assignment** (§5) and **impact update** (§9) for this user + KPI.
 6. Notify the employee that the result was recorded or corrected.
+7. **Score reason after confirm:** after a score is confirmed, a manager or admin can save one reason for that score. The reason is stored on the confirmed score, is visible to the employee, and cannot be edited from the results screen. Draft notes are never shown as reasons.
 
 Employees see their scores as soon as a result is confirmed. A correction keeps the score id and snapshot, recomputes achievement and status from that snapshot, re-runs auto-assignment without duplicating an assignment, recomputes impact, and notifies the employee. Historical cycles still follow the existing staleness guard, so confirming an old cycle does not assign training again.
 
