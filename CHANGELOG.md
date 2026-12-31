@@ -15,6 +15,7 @@
 - KPI edit pages label the definition target as the default for new assignments, and list personal targets so admins and managers can change them there.
 - Managers can link and unlink published courses on their own department KPIs. After a score is confirmed, a saved reason closes its box and appears on the employee's KPI history.
 - Reasons saved before they moved to the score note still count. They were stored on the correction audit. An optional `npm run backfill-reasons` dry run can copy them onto empty score notes.
+- Saving a score reason succeeds when the database pool has one connection. The save reads the earlier correction reason on the same transaction that writes the note.
 - Managers have a Courses tab on `/manager/courses` with the same catalogue and editor as admins.
 - Admins can assign a course to all employees, all managers, or individuals. Managers assign within their department.
 - The app is the master for departments, users, KPIs, courses, and results.
