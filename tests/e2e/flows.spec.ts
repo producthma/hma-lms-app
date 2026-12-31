@@ -220,6 +220,41 @@ test.describe("sheet to training", () => {
     await expect(page.getByRole("columnheader", { name: /^month$/i }).first()).toBeVisible();
   });
 
+  test("admin can delete an unused course and a manager cannot see delete", async ({ page }) => {
+    await signIn(page, "admin@example.com");
+    await page.goto("/admin/courses");
+    const courseCode = `DEV-DEL-${Date.now()}`;
+    const courseTitle = `Dummy delete ${courseCode}`;
+    const adminMain = page.getByRole("main");
+    await adminMain.locator("#course-create-code").fill(courseCode);
+    await adminMain.locator("#course-create-title").fill(courseTitle);
+    await adminMain.locator("#course-create-category").fill("Sales");
+    await adminMain.getByRole("button", { name: /create draft/i }).click();
+    await expect(page.getByRole("heading", { level: 1, name: courseTitle })).toBeVisible({ timeout: 15000 });
+    await expect(adminMain.getByRole("button", { name: /^archive$/i })).toBeVisible();
+    await expect(adminMain.getByRole("button", { name: /^delete$/i })).toBeEnabled();
+    await adminMain.getByRole("button", { name: /^delete$/i }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: new RegExp(`delete ${courseCode} permanently`, "i") })).toBeVisible();
+    await expect(dialog.getByText(/0 content items/i)).toBeVisible();
+    await dialog.locator("#course-delete-code").fill(courseCode);
+    await dialog.getByRole("button", { name: /delete permanently/i }).click();
+    await expect(page).toHaveURL(/\/admin\/courses\/?$/);
+    await expect(page.getByRole("main").getByRole("link", { name: courseTitle })).toHaveCount(0);
+
+    await page.getByRole("button", { name: /sign out/i }).click();
+    await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible({ timeout: 15000 });
+    await signIn(page, "sales.manager@example.com");
+    await page.goto("/manager/courses");
+    await page.getByRole("main").getByRole("link", { name: /objection handling/i }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("button", { name: /^delete$/i })).toHaveCount(0);
+    const managerDelete = await page.request.delete("/api/courses/missing", {
+      data: { courseCode },
+    });
+    expect(managerDelete.status()).toBe(403);
+  });
+
   test("manager can open team assignments and reviews", async ({ page }) => {
     await signIn(page, "sales.manager@example.com");
     await expect(page.getByRole("navigation", { name: /primary/i }).getByRole("link", { name: /^courses$/i })).toBeVisible();

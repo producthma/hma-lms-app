@@ -6,6 +6,14 @@ import { useState } from "react";
 import { Card } from "@/components/shared/card-grid";
 import { NativeSelect } from "@/components/shared/native-select";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -19,6 +27,17 @@ export type CourseEditorValue = {
   durationMinutes: number | null;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   publishBlockers: string[];
+  deletePreview?: {
+    deletable: boolean;
+    reason: string | null;
+    counts: {
+      contentItems: number;
+      questions: number;
+      kpiLinks: number;
+      untouchedAssignments: number;
+      people: number;
+    };
+  } | null;
 };
 
 export type CourseContentValue = {
@@ -104,7 +123,15 @@ export function CourseCreateForm({ detailBasePath = "/admin/courses" }: { detail
   );
 }
 
-export function CourseEditor({ course }: { course: CourseEditorValue }) {
+export function CourseEditor({
+  course,
+  canDelete = false,
+  cataloguePath = "/admin/courses",
+}: {
+  course: CourseEditorValue;
+  canDelete?: boolean;
+  cataloguePath?: string;
+}) {
   const router = useRouter();
   const [title, setTitle] = useState(course.title);
   const [category, setCategory] = useState(course.category);
@@ -163,7 +190,11 @@ export function CourseEditor({ course }: { course: CourseEditorValue }) {
               <Button type="button" variant="secondary" onClick={() => void save("ARCHIVED")}>Archive</Button>
             </>
           )}
+          {canDelete ? <CourseDeleteButton course={course} cataloguePath={cataloguePath} /> : null}
         </div>
+        {canDelete && course.deletePreview && !course.deletePreview.deletable ? (
+          <p className="text-sm md:col-span-2">{course.deletePreview.reason}</p>
+        ) : null}
       </form>
       {course.status !== "PUBLISHED" && course.publishBlockers.length > 0 ? (
         <p className="mt-2 text-sm">Publish needs: {course.publishBlockers.join(", ")}.</p>
@@ -499,6 +530,107 @@ function QuestionEditRow({ courseId, question }: { courseId: string; question: C
       </div>
       {message ? <p className="text-sm">{message}</p> : null}
     </form>
+  );
+}
+
+function CourseDeleteButton({
+  course,
+  cataloguePath,
+}: {
+  course: CourseEditorValue;
+  cataloguePath: string;
+}) {
+  const router = useRouter();
+  const preview = course.deletePreview;
+  const deletable = Boolean(preview?.deletable);
+  const [open, setOpen] = useState(false);
+  const [typedCode, setTypedCode] = useState("");
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const counts = preview?.counts;
+
+  async function confirmDelete() {
+    setPending(true);
+    setMessage("");
+    const response = await fetch(`/api/courses/${course.id}`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ courseCode: typedCode }),
+    });
+    const body = (await response.json()) as { error?: { message: string } };
+    setPending(false);
+    if (!response.ok) {
+      setMessage(body.error?.message ?? "Could not delete the course");
+      return;
+    }
+    setOpen(false);
+    router.push(cataloguePath);
+    router.refresh();
+  }
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="destructive"
+        disabled={!deletable}
+        title={deletable ? "Delete this course permanently" : preview?.reason ?? "This course cannot be deleted"}
+        onClick={() => {
+          setTypedCode("");
+          setMessage("");
+          setOpen(true);
+        }}
+      >
+        Delete
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete {course.courseCode} permanently?</DialogTitle>
+            <DialogDescription>
+              This removes the course and cannot be undone. Type the course code to confirm.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            <li>{counts?.contentItems ?? 0} content {(counts?.contentItems ?? 0) === 1 ? "item" : "items"}</li>
+            <li>{counts?.questions ?? 0} quiz {(counts?.questions ?? 0) === 1 ? "question" : "questions"}</li>
+            <li>{counts?.kpiLinks ?? 0} KPI {(counts?.kpiLinks ?? 0) === 1 ? "link" : "links"}</li>
+            <li>
+              {counts?.untouchedAssignments ?? 0} untouched{" "}
+              {(counts?.untouchedAssignments ?? 0) === 1 ? "assignment" : "assignments"} belonging to{" "}
+              {counts?.people ?? 0} {(counts?.people ?? 0) === 1 ? "person" : "people"}
+            </li>
+          </ul>
+          <div className="space-y-1">
+            <Label htmlFor="course-delete-code">Course code</Label>
+            <Input
+              id="course-delete-code"
+              value={typedCode}
+              onChange={(event) => setTypedCode(event.target.value)}
+              autoComplete="off"
+            />
+          </div>
+          {message ? (
+            <p className="text-sm" role="alert">
+              {message}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={pending || typedCode.trim() !== course.courseCode}
+              onClick={() => void confirmDelete()}
+            >
+              Delete permanently
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

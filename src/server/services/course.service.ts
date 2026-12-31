@@ -5,6 +5,7 @@ import type {
   CourseContentInput,
   CourseQuestionInput,
   CreateCourseInput,
+  DeleteCourseInput,
   UpdateCourseContentInput,
   UpdateCourseInput,
   UpdateCourseQuestionInput,
@@ -12,6 +13,12 @@ import type {
 import type { Actor } from "@/server/auth/actor";
 import { prisma } from "@/server/lib/db";
 import { AppError } from "@/server/lib/errors";
+import {
+  autoAssignNoticeKeys,
+  notificationPointsAtAssignment,
+  summarizeCourseDelete,
+  type CourseDeleteAssignment,
+} from "@/server/lib/courseDeleteRules";
 import {
   assertCanEditCourses,
   assertContentTitle,
@@ -28,6 +35,7 @@ import {
   questionUsedByAttempt,
   type QuestionOption,
 } from "@/server/lib/courseWriteRules";
+import { assertCanDeleteCourses } from "@/server/policies/access";
 import { writeAudit } from "@/server/services/audit.service";
 
 export async function getEditableCourse(actor: Actor, id: string) {
@@ -38,11 +46,43 @@ export async function getEditableCourse(actor: Actor, id: string) {
       contents: { orderBy: { position: "asc" } },
       assessment: { include: { questions: { orderBy: { questionNo: "asc" } } } },
       kpiMappings: { include: { kpi: { select: { id: true, name: true } } } },
+      assignments: {
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          startedAt: true,
+          completedAt: true,
+          attemptsUsed: true,
+          deadline: true,
+          progress: { select: { id: true } },
+          attempts: {
+            select: {
+              id: true,
+              submissionText: true,
+              submissionFileKey: true,
+              reviewedAt: true,
+              reviewedById: true,
+            },
+          },
+          impact: { select: { id: true } },
+        },
+      },
     },
   });
   if (!course) {
     throw new AppError("NOT_FOUND", "Course not found");
   }
+  const deletePreview =
+    actor.role === "ADMIN"
+      ? summarizeCourseDelete({
+          contentItems: course.contents.length,
+          questions: course.assessment?.questions.length ?? 0,
+          kpiLinks: course.kpiMappings.length,
+          assignments: course.assignments.map(toDeleteAssignment),
+          now: new Date(),
+        })
+      : null;
   return {
     id: course.id,
     courseCode: course.courseCode,
@@ -79,6 +119,7 @@ export async function getEditableCourse(actor: Actor, id: string) {
         }
       : null,
     kpis: course.kpiMappings.map((link) => link.kpi),
+    deletePreview,
     publishBlockers: publishBlockers({
       activeContentCount: course.contents.filter((item) => item.active).length,
       assessmentType: course.assessment?.type ?? null,
@@ -89,6 +130,140 @@ export async function getEditableCourse(actor: Actor, id: string) {
       })),
     }),
   };
+}
+
+export async function deleteCourse(actor: Actor, id: string, input: DeleteCourseInput) {
+  assertCanDeleteCourses(actor);
+  const confirmedCode = input.courseCode.trim();
+  return prisma.$transaction(async (tx) => {
+    const course = await tx.course.findUnique({
+      where: { id },
+      include: {
+        contents: { select: { id: true } },
+        assessment: { include: { questions: { select: { id: true } } } },
+        kpiMappings: { select: { id: true } },
+        assignments: {
+          select: {
+            id: true,
+            userId: true,
+            status: true,
+            startedAt: true,
+            completedAt: true,
+            attemptsUsed: true,
+            deadline: true,
+            source: true,
+            triggeringScoreId: true,
+            progress: { select: { id: true } },
+            attempts: {
+              select: {
+                id: true,
+                submissionText: true,
+                submissionFileKey: true,
+                reviewedAt: true,
+                reviewedById: true,
+              },
+            },
+            impact: { select: { id: true } },
+          },
+        },
+      },
+    });
+    if (!course) {
+      throw new AppError("NOT_FOUND", "Course not found");
+    }
+    if (confirmedCode !== course.courseCode) {
+      throw new AppError("BUSINESS_RULE", "Type the course code to confirm deletion");
+    }
+
+    const preview = summarizeCourseDelete({
+      contentItems: course.contents.length,
+      questions: course.assessment?.questions.length ?? 0,
+      kpiLinks: course.kpiMappings.length,
+      assignments: course.assignments.map(toDeleteAssignment),
+      now: new Date(),
+    });
+    if (!preview.deletable) {
+      throw new AppError("BUSINESS_RULE", preview.reason ?? "Archive the course instead.", {
+        code: "COURSE_IN_USE",
+        counts: preview.counts,
+      });
+    }
+
+    const assignmentIds = course.assignments.map((assignment) => assignment.id);
+    const notices = assignmentIds.length
+      ? await tx.notification.findMany({
+          where: {
+            OR: assignmentIds.flatMap((assignmentId) => [
+              { link: `/training/${assignmentId}` },
+              { dedupeKey: { contains: assignmentId } },
+            ]),
+          },
+          select: { id: true, link: true, dedupeKey: true },
+        })
+      : [];
+    const noticeIds = notices
+      .filter((notice) => assignmentIds.some((assignmentId) => notificationPointsAtAssignment(notice, assignmentId)))
+      .map((notice) => notice.id);
+
+    const autoScoreIds = [
+      ...new Set(
+        course.assignments
+          .filter((assignment) => assignment.source === "KPI_AUTO" && assignment.triggeringScoreId)
+          .map((assignment) => assignment.triggeringScoreId)
+          .filter((scoreId): scoreId is string => Boolean(scoreId)),
+      ),
+    ];
+    if (autoScoreIds.length > 0) {
+      const remaining = await tx.assignment.findMany({
+        where: { triggeringScoreId: { in: autoScoreIds }, id: { notIn: assignmentIds } },
+        select: { triggeringScoreId: true },
+      });
+      const remainingScores = new Set(remaining.map((row) => row.triggeringScoreId));
+      const autoKeys = autoScoreIds.filter((scoreId) => !remainingScores.has(scoreId)).flatMap(autoAssignNoticeKeys);
+      if (autoKeys.length > 0) {
+        const autoNotices = await tx.notification.findMany({
+          where: { dedupeKey: { in: autoKeys } },
+          select: { id: true },
+        });
+        noticeIds.push(...autoNotices.map((notice) => notice.id));
+      }
+    }
+
+    if (noticeIds.length > 0) {
+      await tx.notification.deleteMany({ where: { id: { in: [...new Set(noticeIds)] } } });
+    }
+    if (assignmentIds.length > 0) {
+      await tx.assignment.deleteMany({ where: { id: { in: assignmentIds } } });
+    }
+    await tx.kpiCourseMapping.deleteMany({ where: { courseId: course.id } });
+    if (course.assessment) {
+      await tx.question.deleteMany({ where: { assessmentId: course.assessment.id } });
+      await tx.assessment.delete({ where: { id: course.assessment.id } });
+    }
+    await tx.courseContent.deleteMany({ where: { courseId: course.id } });
+    await tx.course.delete({ where: { id: course.id } });
+
+    const snapshot = {
+      courseCode: course.courseCode,
+      title: course.title,
+      status: course.status,
+      contentItems: preview.counts.contentItems,
+      questions: preview.counts.questions,
+      kpiLinks: preview.counts.kpiLinks,
+      assignments: preview.counts.untouchedAssignments,
+      people: preview.counts.people,
+      notifications: noticeIds.length,
+    };
+    await writeAudit(tx, {
+      actorId: actor.id,
+      action: "COURSE_DELETED",
+      entityType: "Course",
+      entityId: course.id,
+      before: snapshot,
+      after: { deleted: true, ...snapshot },
+    });
+    return { id: course.id, courseCode: course.courseCode, deleted: true, snapshot };
+  });
 }
 
 export async function createCourse(actor: Actor, input: CreateCourseInput) {
@@ -540,6 +715,40 @@ function hasFieldEdits(input: UpdateCourseInput): boolean {
 function blankToNull(value: string | null | undefined): string | null {
   const trimmed = value?.trim() ?? "";
   return trimmed ? trimmed : null;
+}
+
+function toDeleteAssignment(assignment: {
+  id: string;
+  userId: string;
+  status: CourseDeleteAssignment["status"];
+  startedAt: Date | null;
+  completedAt: Date | null;
+  attemptsUsed: number;
+  deadline: Date | null;
+  progress: { id: string }[];
+  attempts: {
+    id: string;
+    submissionText: string | null;
+    submissionFileKey: string | null;
+    reviewedAt: Date | null;
+    reviewedById: string | null;
+  }[];
+  impact: { id: string } | null;
+}): CourseDeleteAssignment {
+  return {
+    id: assignment.id,
+    userId: assignment.userId,
+    status: assignment.status,
+    startedAt: assignment.startedAt,
+    completedAt: assignment.completedAt,
+    attemptsUsed: assignment.attemptsUsed,
+    deadline: assignment.deadline,
+    progressCount: assignment.progress.length,
+    attemptCount: assignment.attempts.length,
+    submissionCount: assignment.attempts.filter((attempt) => attempt.submissionText || attempt.submissionFileKey).length,
+    reviewCount: assignment.attempts.filter((attempt) => attempt.reviewedAt || attempt.reviewedById).length,
+    hasImpact: assignment.impact != null,
+  };
 }
 
 function asOptions(value: unknown): QuestionOption[] {

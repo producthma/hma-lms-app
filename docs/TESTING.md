@@ -29,6 +29,7 @@ Every row in `docs/edge-cases.md` with status **Covered** or **Default** must ha
 - Result drafts do not create a score or assignment. Confirming a raw value uses the existing scoring path. A correction keeps the score id and snapshot, and audits the human actor.
 - An old correction reason counts on the results grid, hides its box, and shows on that employee's KPI history. A new score-note reason also counts. A score with both shows once. Draft notes never appear as reasons. Saving a reason succeeds, including when the database pool has one connection. A score that already has an old correction reason still refuses a second save.
 - Admin course writes keep course, content, and question ids, keep viewed marks after reorder, keep in-progress attempt questions, refuse publish without content and a valid assessment, archive instead of deleting, and audit the admin.
+- An admin can permanently delete an unused course, and a course that only has untouched assignments. Those assignments and their notifications are gone. Delete is refused with counts when any assignment has started. Managers and employees get 403. The delete writes `COURSE_DELETED` with a snapshot. Old audit events still list. A deleted course is not auto-assigned again.
 - Admin department and user writes keep ids, audit the admin, refuse a save that leaves no active admin, and cancel open assignments on deactivate.
 - Sync history endpoints and `/admin/sync` are gone. `POST /api/sync/scores/:id/auto-assign` stays admin-only.
 - Deactivated user's existing session is rejected.

@@ -473,6 +473,7 @@ Existing `syncIntervalMinutes` and `syncMassDeactivationPct` rows may remain in 
 - Score rows snapshot `target`, `threshold`, `direction`, `departmentId` at the time the score is first synced. Later KPI changes never rewrite history (FR-7, FR-2d).
 - `Department`, `User`, `Kpi`, `KpiExclusion`, `KpiCourseMapping`, `Course`, `CourseContent`, `Assessment`, `Question`, `KpiScore`, and `KpiResultDraft` are written by app services. Sheet sync code is removed. Existing `SyncRun` and `SyncIssue` rows stay as history. Tables and columns are not dropped.
 - Employees set `INACTIVE` stay in the DB; all history is retained (FR-2b). The app never hard-deletes those records.
+- An admin may hard-delete a course only when it has no started assignments. That delete removes the course, content, assessment, questions, KPI links, untouched assignments, and notifications that point at those assignments. Audit rows stay.
 - Total attempts allowed = `Assessment.maxAttempts + Assignment.attemptsBonus`.
 
 ## Seed and dev data

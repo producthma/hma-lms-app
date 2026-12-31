@@ -124,7 +124,11 @@ export async function CourseDetailPage({
         description={`${course.courseCode} · ${formatDuration(course.durationMinutes)}`}
         actions={<StatusBadge status={course.status} />}
       />
-      <CourseEditor course={course} />
+      <CourseEditor
+        course={course}
+        canDelete={actor.role === "ADMIN"}
+        cataloguePath={courseBasePath}
+      />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <SectionHeading>Contents</SectionHeading>
